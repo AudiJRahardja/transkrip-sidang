@@ -1,4 +1,9 @@
-"""Small data classes shared by every stage of the pipeline."""
+"""Small data classes shared by every stage of the pipeline (Word, Utterance, SessionInfo, ROLES).
+
+The neural networks designed and trained by our group live in the submodules of this package
+(e.g. `sidang.models.conformer`). They need torch and are only imported when used, so the app, the tests
+and the demo still run without torch.
+"""
 
 from __future__ import annotations
 

@@ -25,9 +25,14 @@ def float32_to_pcm16(audio: np.ndarray) -> bytes:
 
 
 def load_audio(path: str | Path, sample_rate: int = 16000) -> np.ndarray:
-    """Decode any audio/video file to mono float32 using ffmpeg."""
+    """Decode any audio/video file to mono float32 using ffmpeg (or soundfile for WAV/MP3/FLAC/OGG when
+    ffmpeg is not installed)."""
     if shutil.which("ffmpeg") is None:
-        raise RuntimeError("ffmpeg is not installed. Install it to read audio files.")
+        try:
+            from ..data.audio_io import read_audio
+            return read_audio(path, sample_rate)
+        except ImportError:
+            raise RuntimeError("Install ffmpeg (or `pip install soundfile`) to read audio files.") from None
     cmd = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
         "-i", str(path), "-f", "s16le", "-ac", "1", "-ar", str(sample_rate), "-",

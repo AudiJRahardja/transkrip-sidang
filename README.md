@@ -63,8 +63,15 @@ suggestions, summary with source links and .docx export.
 pip install -r requirements-ml.txt                 # torch, torchaudio, sounddevice (no pretrained weights)
 ```
 
-The full recipe (download data → prepare manifests → train → evaluate) is in [docs/DATA.md](docs/DATA.md)
-and [docs/RESULTS.md](docs/RESULTS.md). Once a checkpoint exists:
+```bash
+python -m sidang.data.download --dataset commonvoice fleurs librivox       # raw audio + text (~3.8 GB)
+python -m sidang.data.prepare  --dataset fleurs librivox commonvoice       # 16 kHz WAV + manifests
+python train/asr.py --config config/models/asr_small.toml                 # train (resumes automatically)
+python train/asr.py --config config/models/asr_small.toml --eval-only     --checkpoint checkpoints/asr/best.pt --manifests data/manifests/test_commonvoice.jsonl
+```
+
+Details: [docs/DATA.md](docs/DATA.md) (data) and [docs/RESULTS.md](docs/RESULTS.md) (every run). On a free
+Kaggle/Colab GPU use `notebooks/train_asr_kaggle.ipynb`, which only calls these scripts. Once a checkpoint exists:
 
 ```bash
 python -m sidang                                                   # live web app at http://127.0.0.1:8000
@@ -103,7 +110,7 @@ Not in Git (see `.gitignore`): `.env`, tokens, audio, datasets, transcripts, exp
 | 8 | Requirement change: remove every pretrained model and API | ✅ |
 | 9 | Data pipeline | ✅ |
 | 10 | Features, tokenizer, data loader | ✅ |
-| 11 | Own Conformer-CTC acoustic model + training | |
+| 11 | Own Conformer-CTC acoustic model + training | 🔄 code done, round-1 training running |
 | 12 | Own decoder + legal language model | |
 | 13 | Domain data round 2 + streaming | |
 | 14 | Punctuation & capitalization model | |

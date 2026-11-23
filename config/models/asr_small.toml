@@ -1,0 +1,46 @@
+# Round-1 acoustic model (brief section 5.1): Conformer-CTC, d_model 144, 12 blocks, trained from scratch.
+# Train:   python train/asr.py --config config/models/asr_small.toml
+
+[model]
+d_model = 144
+n_layers = 12
+n_heads = 4
+ff_mult = 4              # FFN 576
+conv_kernel = 15
+dropout = 0.1
+subsample_channels = 144
+n_mels = 80
+freq_masks = 2
+freq_width = 27
+time_masks_max = 10
+time_mask_ratio = 0.05
+
+[data]
+train = [
+  "data/manifests/train_commonvoice.jsonl",
+  "data/manifests/train_commonvoice-dev.jsonl",
+  "data/manifests/train_commonvoice-other.jsonl",
+  "data/manifests/train_fleurs.jsonl",
+  "data/manifests/train_librivox.jsonl",
+]
+dev = ["data/manifests/dev_commonvoice.jsonl", "data/manifests/dev_fleurs.jsonl"]
+max_duration = 20.0
+max_batch_seconds = 160.0   # padded audio seconds per batch (x accum_steps 2 = 320 s per update; ~2 GB GPU)
+num_workers = 6
+speeds = [0.9, 1.0, 1.1]
+noise_dir = "data/noise"    # our own room-noise recordings (optional; skipped if missing)
+noise_prob = 0.3
+
+[train]
+name = "asr_small_r1"
+checkpoint_dir = "checkpoints/asr"   # best.pt here is what the app loads by default
+seed = 1234
+epochs = 100
+peak_lr = 1.5e-3
+warmup_steps = 4000
+weight_decay = 1e-3
+grad_clip = 5.0
+amp = true
+accum_steps = 2
+log_every = 50
+save_every_minutes = 15
