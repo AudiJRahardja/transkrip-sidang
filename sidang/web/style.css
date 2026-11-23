@@ -48,6 +48,7 @@ button, .file-btn {
 }
 button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.file-btn { text-decoration: none; }
 .file-btn { display: inline-flex; align-items: center; color: var(--ink); font-size: 14px; }
 
 .muted { color: var(--muted); }

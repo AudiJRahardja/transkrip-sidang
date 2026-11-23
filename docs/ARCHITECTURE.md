@@ -138,7 +138,7 @@ Two layers, so the summary is always checkable:
    decisions (e.g. "sidang ditunda"), next hearing date, and key statements per role.
 2. **Narrative summary:**
    - `ExtractiveSummarizer`: TextRank over sentences, picks the most central ones (no model needed).
-   - `LLMSummarizer`: any OpenAI-compatible endpoint (Ollama, vLLM, LM Studio). The transcript is sent with
+   - `LLMSummarizer`: any server with a `/v1/chat/completions` endpoint (Ollama, vLLM, LM Studio). The transcript is sent with
      line IDs; the model must answer in JSON and cite line IDs. Points citing non-existent lines are dropped.
      On any error it falls back to extractive.
 

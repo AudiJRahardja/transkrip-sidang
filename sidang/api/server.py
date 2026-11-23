@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from ..audio import float32_to_pcm16, iter_chunks, load_audio, pcm16_to_float32
 from ..config import load_settings
 from ..diarization import make_embedder
+from ..export import MEDIA, export
 from ..models import ROLES, SessionInfo
 from ..pipeline import LivePipeline
 from ..storage import Repository
@@ -171,6 +172,19 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
         content["markdown"] = summary_to_markdown(s)
         repo_().save_summary(sid, s.engine, content)
         return content
+
+    # ------------------------------------------------------------------ export
+    @app.get("/api/sessions/{sid}/export")
+    def export_session(sid: int, format: str = "docx"):
+        info = need_session(sid)
+        if format not in MEDIA:
+            raise HTTPException(422, "format harus docx, txt, srt atau json")
+        latest = repo_().latest_summary(sid)
+        data = export(format, info, repo_().list_utterances(sid), repo_().list_speakers(sid),
+                      latest["content"] if latest else None)
+        name = f"sidang-{sid}-{(info.case_number or 'draf').replace('/', '-').replace(' ', '_')}.{format}"
+        return Response(data, media_type=MEDIA[format],
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
     # ------------------------------------------------------------------ offline file upload
     @app.post("/api/sessions/{sid}/upload")

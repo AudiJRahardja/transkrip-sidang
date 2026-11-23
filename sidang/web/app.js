@@ -212,7 +212,14 @@ async function loadSessions() {
     el("li", { onclick: () => openSession(s.id) }, `#${s.id} ${s.case_number || s.title || "tanpa nomor"} · ${s.started_at?.slice(0, 16).replace("T", " ")}`)));
 }
 
-function renderExports() {}
+function renderExports() {
+  const card = $("#export-card");
+  card.hidden = !state.sid;
+  if (!state.sid) return;
+  const formats = [["docx", "Draf BAS (.docx)"], ["txt", "Teks (.txt)"], ["srt", "Subtitle (.srt)"], ["json", "Data (.json)"]];
+  $("#exports").replaceChildren(...formats.map(([f, label]) =>
+    el("a", { class: "file-btn", href: `/api/sessions/${state.sid}/export?format=${f}` }, label)));
+}
 
 // ------------------------------------------------------------------ live connection
 function connect(sid) {

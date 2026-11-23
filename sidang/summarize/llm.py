@@ -1,4 +1,4 @@
-"""Narrative summary from a language model behind any OpenAI-compatible API
+"""Narrative summary from a language model behind any server with a /v1/chat/completions API
 (Ollama, vLLM, LM Studio, llama.cpp server ...). Runs locally by default.
 
 Safety rules:

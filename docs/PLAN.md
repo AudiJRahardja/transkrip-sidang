@@ -96,7 +96,7 @@ Full detail, diagrams and model choices: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Real-time policy | **LocalAgreement-2** (from *Whisper-Streaming*, Macháček et al. 2023) | Only "commits" words that two consecutive passes agree on, so text doesn't flicker | Fixed 5-second chunks |
 | Voice detection | Silero VAD | Small, accurate, stops the model hallucinating on silence | Energy-based VAD (built in, no download) |
 | Speaker separation | Online clustering of voice embeddings during the hearing; **pyannote `speaker-diarization-community-1`** after the hearing for a clean pass | Live labels now, better labels at the end | Manual labelling |
-| Summary | Structured rule-based extraction + extractive summary (no internet needed); optional local LLM through an OpenAI-compatible server (e.g. Ollama) | Works offline and is checkable; LLM gives more natural text | Extractive only |
+| Summary | Structured rule-based extraction + extractive summary (no internet needed); optional local LLM through a /v1/chat/completions server (e.g. Ollama) | Works offline and is checkable; LLM gives more natural text | Extractive only |
 
 ## 4. Data and evaluation
 
