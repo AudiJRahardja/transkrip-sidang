@@ -18,7 +18,11 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          pip install -r requirements.txt
+          # CPU builds of the general libraries our own models are written with (no model weights)
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install soundfile
       - name: Run tests
         run: pytest -q
       - name: Run demo end to end

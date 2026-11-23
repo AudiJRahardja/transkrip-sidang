@@ -162,7 +162,7 @@ careful evaluation of what each component contributes. All results go in [RESULT
 | **7. Export & evaluation** | .docx/.srt/.txt/.json, WER/CER/DER/ROUGE, MK risalah parser, CI | ✅ |
 | **8. Requirement change** | Remove every pretrained model and API; docs updated to the own-model plan | ✅ |
 | **9. Data pipeline** | Prep scripts per dataset, training-text normalizer, manifests, alignment module, `DATA.md` | ✅ |
-| **10. Features & loader** | Log-mel, SpecAugment, speed perturb, noise mixing, char tokenizer, bucketed loader | |
+| **10. Features & loader** | Log-mel, SpecAugment, speed perturb, noise mixing, char tokenizer, bucketed loader | ✅ |
 | **11. Acoustic model** | Own Conformer-CTC, training script, greedy decoder, CTC timestamps, `CTCEngine` | |
 | **12. Decoder + legal LM** | Own Kneser-Ney n-gram, CTC prefix beam search + LM + hotwords, α/β tuning | |
 | **13. Domain data + streaming** | Forced alignment of MK hearings → round-2 training; chunk-masked streaming; live app | |
