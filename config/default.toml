@@ -26,7 +26,7 @@ use_legal_prompt = true
 
 [diarization]
 embedder = "spectral"      # "spectral" (no download) or "pyannote"
-threshold = 0.75           # cosine similarity to join an existing speaker
+threshold = 0.6            # cosine similarity to join an existing speaker (tune per embedder)
 max_speakers = 12
 min_utterance_s = 0.6      # shorter utterances reuse the previous speaker
 
