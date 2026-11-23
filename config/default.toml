@@ -1,0 +1,52 @@
+# Default settings. Override with config/local.toml (git-ignored)
+# or environment variables like SIDANG_ASR__MODEL=small
+
+[audio]
+sample_rate = 16000
+chunk_ms = 500
+
+[vad]
+engine = "energy"          # "energy" (no download) or "silero"
+threshold = 0.5            # silero probability threshold
+energy_ratio = 3.0         # energy VAD: speech if RMS > ratio * noise floor
+min_speech_ms = 250
+min_silence_ms = 800       # silence that ends an utterance
+max_utterance_s = 30.0     # force a cut on very long monologues
+
+[asr]
+engine = "faster-whisper"  # "faster-whisper" or "fake"
+model = "large-v3-turbo"
+device = "auto"            # "cuda", "cpu" or "auto"
+compute_type = "auto"      # "float16", "int8", "auto"
+language = "id"
+beam_size = 5
+step_s = 1.0               # how often the buffer is re-transcribed
+buffer_trim_s = 15.0       # cut the buffer when longer than this
+use_legal_prompt = true
+
+[diarization]
+embedder = "spectral"      # "spectral" (no download) or "pyannote"
+threshold = 0.75           # cosine similarity to join an existing speaker
+max_speakers = 12
+min_utterance_s = 0.6      # shorter utterances reuse the previous speaker
+
+[text]
+normalize_numbers = true
+fix_glossary = true
+remove_fillers = false     # BAS is usually verbatim; turn on for cleaner reading
+
+[summarize]
+engine = "structured"      # "structured", "extractive" or "llm"
+max_sentences = 8
+llm_base_url = "http://localhost:11434/v1"
+llm_model = "qwen2.5:7b-instruct"
+llm_api_key = ""
+llm_timeout_s = 120
+
+[storage]
+db_path = "data/sidang.db"
+export_dir = "exports"
+
+[server]
+host = "127.0.0.1"
+port = 8000

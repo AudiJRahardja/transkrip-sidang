@@ -1,0 +1,90 @@
+# ---------------------------------------------------------------
+# Secrets and local settings (never commit these)
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials*.json
+secrets*.json
+service-account*.json
+hf_token*
+config/local.toml
+
+# ---------------------------------------------------------------
+# Court audio, transcripts and exports (personal data — UU PDP)
+# ---------------------------------------------------------------
+data/
+recordings/
+exports/
+outputs/
+reports/
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.opus
+*.webm
+*.aac
+*.mp4
+*.mkv
+*.srt
+*.docx
+!docs/**/*.docx
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# ---------------------------------------------------------------
+# Downloaded models and caches (large files)
+# ---------------------------------------------------------------
+models/
+checkpoints/
+*.bin
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.safetensors
+.cache/
+huggingface/
+
+# ---------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.python-version
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Logs
+logs/
+*.log
+
+# ---------------------------------------------------------------
+# Editors and OS
+# ---------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
