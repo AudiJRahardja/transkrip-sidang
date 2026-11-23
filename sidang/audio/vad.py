@@ -1,9 +1,9 @@
 """Voice activity detection (is someone speaking?) and utterance segmentation.
 
-Two detectors share one interface, `is_speech(chunk) -> float` (a 0..1 score):
+Detectors share one interface, `is_speech(chunk) -> float` (a 0..1 score):
 
-* EnergyVAD  - loudness compared with a running noise floor. No download needed.
-* SileroVAD  - small neural network (needs torch). Better in noisy rooms.
+* EnergyVAD  - loudness compared with a running noise floor. No training needed.
+  (Our own small GRU detector is planned for Phase 15 and must beat this baseline.)
 
 UtteranceSegmenter turns the per-chunk decision into "utterance started" /
 "utterance ended" events. An utterance ends after `min_silence_ms` of silence.
@@ -39,30 +39,9 @@ class EnergyVAD:
         return float(speech.mean())
 
 
-class SileroVAD:
-    def __init__(self, sample_rate: int = 16000):
-        try:
-            import torch
-        except ImportError as exc:
-            raise RuntimeError("SileroVAD needs torch: pip install torch") from exc
-        self.torch = torch
-        self.model, _ = torch.hub.load("snakers4/silero-vad", "silero_vad", trust_repo=True)
-        self.sample_rate = sample_rate
-        self.window = 512  # samples at 16 kHz required by silero
-
-    def is_speech(self, chunk: np.ndarray) -> float:
-        if len(chunk) < self.window:
-            return 0.0
-        probs = []
-        for i in range(0, len(chunk) - self.window + 1, self.window):
-            x = self.torch.from_numpy(chunk[i : i + self.window].astype(np.float32))
-            probs.append(float(self.model(x, self.sample_rate).item()))
-        return float(np.mean(np.array(probs) > 0.5))
-
-
-def make_vad(settings) -> EnergyVAD | SileroVAD:
-    if settings.vad.engine == "silero":
-        return SileroVAD(settings.audio.sample_rate)
+def make_vad(settings) -> EnergyVAD:
+    if settings.vad.engine != "energy":
+        raise ValueError(f"Unknown VAD engine: {settings.vad.engine}")
     return EnergyVAD(settings.vad.energy_ratio, sample_rate=settings.audio.sample_rate)
 
 

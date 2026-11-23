@@ -1,7 +1,7 @@
 """Legal vocabulary used in Indonesian hearings.
 
 Used in two places:
-* as a hint (prompt / hotwords) for the speech model, so it spells legal terms correctly;
+* as hotwords for our CTC beam-search decoder (a small score bonus for legal terms, Phase 12);
 * by the text clean-up step to fix common misspellings (phase 4).
 """
 
@@ -77,12 +77,5 @@ MISSPELLINGS = {
 }
 
 FILLERS = {"eee", "ee", "emm", "em", "hmm", "eh", "anu", "ehm", "mmm"}
-
-LEGAL_PROMPT = (
-    "Sidang di Pengadilan Negeri. Majelis Hakim, Hakim Ketua, Hakim Anggota, Penuntut Umum, "
-    "Penasihat Hukum, terdakwa, saksi, ahli, Panitera Pengganti. Yang Mulia. Surat dakwaan, eksepsi, "
-    "tuntutan, pledoi, replik, duplik, putusan, barang bukti. Pasal 340 KUHP, Pasal 2 ayat (1) "
-    "Undang-Undang Nomor 31 Tahun 1999, KUHAP."
-)
 
 HOTWORDS = "Majelis Hakim Penuntut Umum Penasihat Hukum terdakwa saksi Yang Mulia eksepsi pledoi replik duplik KUHP KUHAP Pasal ayat"

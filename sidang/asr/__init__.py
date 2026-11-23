@@ -4,16 +4,18 @@ from .streaming import HypothesisBuffer, StreamingTranscriber
 
 
 def make_engine(settings, script=None) -> ASREngine:
-    """Build the engine named in settings.asr.engine."""
+    """Build the engine named in settings.asr.engine.
+
+    * "ctc":  our own Conformer-CTC acoustic model + decoder (trained by the group, see train/asr.py)
+    * "fake": scripted engine for tests and the demo
+    """
     cfg = settings.asr
     if cfg.engine == "fake":
         return ScriptedEngine(script or [], sample_rate=settings.audio.sample_rate)
-    if cfg.engine == "faster-whisper":
-        from ..text.glossary import HOTWORDS
-        from .faster_whisper_engine import FasterWhisperEngine
+    if cfg.engine == "ctc":
+        from .ctc_engine import CTCEngine
 
-        return FasterWhisperEngine(cfg.model, cfg.device, cfg.compute_type, cfg.language, cfg.beam_size,
-                                   hotwords=HOTWORDS if cfg.use_legal_prompt else None)
+        return CTCEngine.from_settings(settings)
     raise ValueError(f"Unknown ASR engine: {cfg.engine}")
 
 

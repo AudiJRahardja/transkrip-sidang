@@ -18,7 +18,7 @@ from .asr import StreamingTranscriber, words_to_text
 from .audio import UtteranceSegmenter, make_vad
 from .diarization import OnlineSpeakerClustering, RoleSuggester
 from .models import Utterance
-from .text import LEGAL_PROMPT, make_normalizer
+from .text import make_normalizer
 
 PREROLL_S = 0.3        # audio kept before detected speech start (first syllable is often quiet)
 RING_S = 120.0         # seconds of audio kept in memory for speaker embeddings
@@ -34,9 +34,9 @@ class LivePipeline:
         self.segmenter = UtteranceSegmenter(
             vad or make_vad(settings), self.sr, settings.vad.min_speech_ms,
             settings.vad.min_silence_ms, settings.vad.max_utterance_s)
-        self.transcriber = StreamingTranscriber(
-            engine, self.sr, settings.asr.buffer_trim_s,
-            base_prompt=LEGAL_PROMPT if settings.asr.use_legal_prompt else "")
+        # the "prompt" passed to the engine is the recent committed text; our decoder can use it as
+        # language-model context
+        self.transcriber = StreamingTranscriber(engine, self.sr, settings.asr.buffer_trim_s)
         self.embedder = embedder
         self.clusterer = OnlineSpeakerClustering(settings.diarization.threshold, settings.diarization.max_speakers)
         self.roles = RoleSuggester()

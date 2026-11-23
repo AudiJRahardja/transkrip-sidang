@@ -1,7 +1,7 @@
 """Play an audio file as if it were live and print the transcript as it is committed.
 
-    python scripts/live_file.py path/to/hearing.mp3 --model large-v3-turbo
-    python scripts/live_file.py hearing.wav --model small --realtime   # wait like a real mic
+    python scripts/live_file.py path/to/hearing.mp3 --checkpoint checkpoints/asr/best.pt
+    python scripts/live_file.py hearing.wav --device cpu --realtime   # wait like a real mic
 """
 
 from __future__ import annotations
@@ -13,23 +13,25 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sidang.asr import StreamingTranscriber, words_to_text  # noqa: E402
-from sidang.asr.faster_whisper_engine import FasterWhisperEngine  # noqa: E402
+from sidang.asr import StreamingTranscriber, make_engine, words_to_text  # noqa: E402
 from sidang.audio import EnergyVAD, FileSource, UtteranceSegmenter  # noqa: E402
-from sidang.text.glossary import HOTWORDS, LEGAL_PROMPT  # noqa: E402
+from sidang.config import load_settings  # noqa: E402
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("audio")
-    ap.add_argument("--model", default="large-v3-turbo")
-    ap.add_argument("--device", default="auto")
+    ap.add_argument("--checkpoint")
+    ap.add_argument("--device")
+    ap.add_argument("--decoder", choices=["greedy", "beam"])
     ap.add_argument("--step", type=float, default=1.0, help="seconds between model runs")
     ap.add_argument("--realtime", action="store_true")
     args = ap.parse_args()
 
-    engine = FasterWhisperEngine(args.model, args.device, hotwords=HOTWORDS)
-    st = StreamingTranscriber(engine, base_prompt=LEGAL_PROMPT)
+    over = {k: v for k, v in {"checkpoint": args.checkpoint, "device": args.device,
+                               "decoder": args.decoder}.items() if v}
+    engine = make_engine(load_settings(overrides={"asr": over}))
+    st = StreamingTranscriber(engine)
     seg = UtteranceSegmenter(EnergyVAD())
     since_run = 0.0
     t0 = time.monotonic()

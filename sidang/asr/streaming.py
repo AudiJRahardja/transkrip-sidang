@@ -1,7 +1,7 @@
 """Real-time transcription with the LocalAgreement-2 policy.
 
-Idea (Machacek, Dabre & Bojar, 2023, "Turning Whisper into Real-Time Transcription System"):
-the model is run again and again on a growing audio buffer. Words at the start of the buffer
+Idea (Machacek, Dabre & Bojar, 2023, IJCNLP-AACL demo): the model is run again and again on a growing
+audio buffer. Works with any engine that returns words with timestamps (our CTC engine does). Words at the start of the buffer
 that two consecutive runs agree on are *committed* and never change. Words after that are
 *tentative* and shown greyed-out until the next run confirms them.
 """

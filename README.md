@@ -8,6 +8,10 @@ cleans up legal wording ("pasal tiga ratus empat puluh" → "Pasal 340"), and pr
 point links back to the transcript line it came from. The output is a **draft** for the Panitera Pengganti
 to check, not a replacement for the official Berita Acara Sidang.
 
+**Every model is our own.** Following the course requirement, the system uses no external API and no
+ready-made model (no Whisper, pyannote, Silero, wav2vec2, IndoBERT or LLM). The speech recognizer, language
+model and the other models are written and trained by our group from random weights on public Indonesian data.
+
 > Kelompok kami membuat tools speech recognition untuk mentranskripsi percakapan sidang hukum secara real
 > time, lengkap dengan label pembicara dan ringkasan (summarization) dari seluruh percakapan.
 
@@ -16,6 +20,8 @@ to check, not a replacement for the official Berita Acara Sidang.
 - [Project plan](docs/PLAN.md): problem, users, features, data, metrics, phases, risks, legal notes
 - [Architecture & pipeline](docs/ARCHITECTURE.md): diagrams, each stage explained, API, latency budget
 - [Evaluation guide](docs/EVALUATION.md): build the test set from MK hearings, score WER / DER / legal accuracy
+- [Data card](docs/DATA.md): datasets, licences, preparation, splits
+- [Results](docs/RESULTS.md): every training run and evaluation, one row per experiment
 
 ## Pipeline at a glance
 
@@ -25,14 +31,15 @@ Mic ─► Voice detection ─► Streaming speech-to-text ─► Speaker + role
                                      Export (.docx BAS draft) ◄── Summary ◄── Clerk edits ◄────┘
 ```
 
-| Stage | Default | Code |
+| Stage | Method (all trained by us) | Code |
 |---|---|---|
-| Voice detection | Energy VAD (Silero optional) | `sidang/audio/` |
-| Speech-to-text | Whisper large-v3-turbo via faster-whisper + LocalAgreement-2 streaming | `sidang/asr/` |
-| Speakers | Online voice clustering, pyannote community-1 after the hearing | `sidang/diarization/` |
-| Roles | Suggestions from courtroom phrases, confirmed by the clerk | `sidang/diarization/roles.py` |
+| Voice detection | Energy VAD (own GRU VAD planned) | `sidang/audio/` |
+| Speech-to-text | Own Conformer-CTC acoustic model + LocalAgreement-2 streaming | `sidang/models/`, `sidang/asr/` |
+| Decoder | Greedy; own CTC prefix beam search + own legal n-gram LM + hotwords (Phase 12) | `sidang/asr/` |
+| Speakers | Online voice clustering (spectral baseline; own speaker-embedding model in Phase 15) | `sidang/diarization/` |
+| Roles | Suggestions from courtroom phrases (+ own classifier in Phase 16), confirmed by the clerk | `sidang/diarization/roles.py` |
 | Legal clean-up | Pasal / ayat / UU / Rupiah / dates / glossary | `sidang/text/` |
-| Summary | Rules + TextRank, optional local language model with cited sources | `sidang/summarize/` |
+| Summary | Rules + extractive overview (TextRank; own sentence scorer in Phase 16), every point cites its lines | `sidang/summarize/` |
 | App | FastAPI + WebSocket + SQLite + browser page | `sidang/api/`, `sidang/web/` |
 | Export & evaluation | .docx / .txt / .srt / .json; WER, CER, DER, legal recall, ROUGE-L | `sidang/export/`, `sidang/eval/` |
 
@@ -50,51 +57,36 @@ pytest -q                        # all tests run without a GPU or downloads
 The demo plays a short **fictional** hearing through the whole system: live text, speaker labels, role
 suggestions, summary with source links and .docx export.
 
-## Running with the real speech model
+## Training and running our own speech model
 
 ```bash
-sudo apt install ffmpeg           # or: brew install ffmpeg / winget install ffmpeg
-pip install -r requirements-ml.txt
-cp .env.example .env              # fill in HF_TOKEN if you use pyannote
+pip install -r requirements-ml.txt                 # torch, torchaudio, sounddevice (no pretrained weights)
 ```
 
-| Machine | Settings |
-|---|---|
-| NVIDIA GPU (≥ 6 GB) | default: `large-v3-turbo`, `float16` |
-| CPU only | `SIDANG_ASR__MODEL=small SIDANG_ASR__DEVICE=cpu SIDANG_ASR__STEP_S=2` |
+The full recipe (download data → prepare manifests → train → evaluate) is in [docs/DATA.md](docs/DATA.md)
+and [docs/RESULTS.md](docs/RESULTS.md). Once a checkpoint exists:
 
 ```bash
-python -m sidang                                     # live web app at http://127.0.0.1:8000
-python scripts/live_file.py hearing.mp3 --realtime   # play a recording as if live, in the terminal
-python scripts/transcribe.py hearing.mp3 --pyannote  # offline: transcript + summary + .docx in exports/
+python -m sidang                                                   # live web app at http://127.0.0.1:8000
+python scripts/live_file.py hearing.wav --checkpoint checkpoints/asr/best.pt --realtime
+python scripts/transcribe.py hearing.wav --checkpoint checkpoints/asr/best.pt   # transcript + summary + .docx
 ```
 
-Real speaker embeddings: set `SIDANG_DIARIZATION__EMBEDDER=pyannote` (accept the model terms on
-Hugging Face for `pyannote/wespeaker-voxceleb-resnet34-LM` and `pyannote/speaker-diarization-community-1`
-first) and lower `SIDANG_DIARIZATION__THRESHOLD` to about 0.5. Microphone access in the browser needs
-`localhost` or HTTPS.
-
-### Optional: language model summary (local)
-
-```bash
-ollama pull qwen2.5:7b-instruct      # any instruction model with decent Indonesian
-python -m sidang                     # choose "Model bahasa (lokal)" in the summary panel
-```
-
-Any server with the standard `/v1/chat/completions` API works (Ollama, vLLM, LM Studio) (`SIDANG_SUMMARIZE__LLM_BASE_URL`). Points that don't cite a real
-transcript line are dropped; if the server is down, the extractive summary is used.
+Microphone access in the browser needs `localhost` or HTTPS.
 
 ## Project layout
 
 ```
-sidang/            the package (audio, asr, diarization, text, summarize, pipeline, storage, api, web, export, eval)
+sidang/            the package (audio, asr, models, data, features, diarization, text, summarize, pipeline,
+                   storage, api, web, export, eval)
+train/             training scripts for our own models
 scripts/           live_file.py, transcribe.py, evaluate.py
 tests/             unit + end-to-end tests (fake engine, synthetic voices)
 config/            default.toml (override with config/local.toml or SIDANG_* env vars)
-docs/              plan, architecture, evaluation guide
+docs/              plan, architecture, evaluation guide, data card, results
 ```
 
-Not in Git (see `.gitignore`): `.env`, tokens, court audio, transcripts, exports, databases and model files.
+Not in Git (see `.gitignore`): `.env`, tokens, audio, datasets, transcripts, exports, databases, checkpoints and training runs.
 
 ## Status
 
@@ -108,8 +100,16 @@ Not in Git (see `.gitignore`): `.env`, tokens, court audio, transcripts, exports
 | 5 | Summarization | ✅ |
 | 6 | API, storage, live web page | ✅ |
 | 7 | Export & evaluation | ✅ |
-
-Next: run the evaluation on MK hearings and a moot-court recording (see [EVALUATION.md](docs/EVALUATION.md)).
+| 8 | Requirement change: remove every pretrained model and API | ✅ |
+| 9 | Data pipeline | |
+| 10 | Features, tokenizer, data loader | |
+| 11 | Own Conformer-CTC acoustic model + training | |
+| 12 | Own decoder + legal language model | |
+| 13 | Domain data round 2 + streaming | |
+| 14 | Punctuation & capitalization model | |
+| 15 | Own speaker model (+ optional VAD) | |
+| 16 | Role and summary models | |
+| 17 | Full evaluation, report, demo | |
 
 ## Legal and ethical use
 

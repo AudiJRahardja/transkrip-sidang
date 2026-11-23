@@ -70,7 +70,7 @@ marked as a draft.
 - Search across sessions ("all hearings where Pasal 2 UU Tipikor was mentioned").
 - Speaker enrolment: record each participant saying one sentence at the start, so later speakers are
   matched by voice.
-- Fine-tuning the speech model on court audio.
+- Streaming (causal) version of our acoustic model for lower latency.
 
 ### 2.3 Out of scope
 
@@ -88,85 +88,124 @@ Microphone ─► Voice detection ─► Streaming speech-to-text ─► Who is 
             Export (.docx BAS draft) ◄── Summary ◄── Clerk edits ◄── Live transcript ◄───┘
 ```
 
-Full detail, diagrams and model choices: [ARCHITECTURE.md](ARCHITECTURE.md).
+**Requirement from the lecturer:** no external APIs and no ready-made ("finished") models for the core work.
+Whisper, pyannote, Silero, wav2vec2/XLS-R, IndoBERT and any LLM are **not used**, neither online nor
+downloaded. Every model below is **designed, trained and evaluated by our group from random weights**, on
+public Indonesian data. Full detail, diagrams and model choices: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-| Stage | Main choice | Why | Fallback |
+| Stage | Our own model / method | Baseline it must beat |
+|---|---|---|
+| Voice detection | Energy VAD (rule); optional tiny GRU VAD trained by us (Phase 15) | Energy VAD |
+| Speech-to-text (acoustic model) | **Conformer-CTC written by us**, ~8–10 M parameters, characters as output units, trained from scratch (Phase 11) | — (first baseline = greedy decoding) |
+| Decoder | **CTC prefix beam search written by us** + our own Kneser-Ney word n-gram LM on legal + general Indonesian text + legal hotword bonus (Phase 12) | Greedy decoding |
+| Real-time policy | **LocalAgreement-2** (Macháček et al. 2023): commit only words that two consecutive passes agree on | Fixed chunks |
+| Punctuation & capitals | BiLSTM tagger trained by us (Phase 14) | Rule-based sentence capitalization |
+| Speakers | Own x-vector/TDNN speaker-embedding model (AAM-softmax) + online clustering live, own agglomerative clustering after the hearing (Phase 15) | `SpectralEmbedder` |
+| Roles | Rules + own TF-IDF / logistic-regression classifier trained on MK Risalah turns (Phase 16) | Rule-based `RoleSuggester` |
+| Summary | Structured rules + own extractive sentence scorer (BiGRU) trained on IndoSum (Phase 16). Extractive only, every point cites its source lines | TextRank |
+
+### 3.1 Questions to confirm with the lecturer
+
+The plan assumes the answers in *italics*. Write the lecturer's answers here when we have them.
+
+| # | Question | Assumed | Answer |
 |---|---|---|---|
-| Speech-to-text | Whisper **large-v3-turbo** via *faster-whisper* | Strong multilingual accuracy, fast on GPU, word timestamps | Indonesian fine-tuned Whisper (e.g. `cahya/whisper-medium-id`), smaller model on CPU |
-| Real-time policy | **LocalAgreement-2** (from *Whisper-Streaming*, Macháček et al. 2023) | Only "commits" words that two consecutive passes agree on, so text doesn't flicker | Fixed 5-second chunks |
-| Voice detection | Silero VAD | Small, accurate, stops the model hallucinating on silence | Energy-based VAD (built in, no download) |
-| Speaker separation | Online clustering of voice embeddings during the hearing; **pyannote `speaker-diarization-community-1`** after the hearing for a clean pass | Live labels now, better labels at the end | Manual labelling |
-| Summary | Structured rule-based extraction + extractive summary (no internet needed); optional local LLM through a /v1/chat/completions server (e.g. Ollama) | Works offline and is checkable; LLM gives more natural text | Extractive only |
+| 1 | May we use PyTorch/torchaudio building blocks (e.g. `nn.Linear`, `nn.MultiheadAttention`, `torchaudio.transforms.MelSpectrogram`, `nn.CTCLoss`), or must layers be written from scratch? | *Building blocks allowed; the model architecture (Conformer block, subsampling, decoder) is our own code* | |
+| 2 | May we use public datasets such as Common Voice, FLEURS, LibriVox-Indonesia and TITML-IDN? | *Yes (raw audio + text only), cited in the report* | |
+| 3 | Is fine-tuning a pretrained checkpoint allowed at all? | *No* | |
+| 4 | Is a tool like KenLM (n-gram LM builder trained on our own text) allowed, or must the LM be our own code? | *Our own Python n-gram; KenLM only as an optional speed-up* | |
 
 ## 4. Data and evaluation
 
 ### 4.1 Data sources
 
+Details, licences and statistics: [DATA.md](DATA.md).
+
 | Source | Use | Notes |
 |---|---|---|
-| **MK Risalah Sidang + audio** (mkri.id) | Main test set: real Indonesian legal speech with a verbatim reference and speaker roles | Public. Risalah format: `1. KETUA: SUHARTOYO [00:44]` followed by the speech. Parser in `sidang/eval/risalah.py`. |
-| Common Voice (id), FLEURS (id_id) | General Indonesian accuracy baseline | Read speech, cleaner than a courtroom. |
-| **Moot court recordings** (*peradilan semu*) at campus | Realistic first-instance trial flow (dakwaan, saksi, tuntutan) | Record **with written consent** of every participant. |
-| Self-made legal sentences | Unit tests for number/legal-term normalization | Hand-written. |
+| Common Voice 17 Indonesian | ASR train / dev / test | CC0, read speech, many speakers |
+| FLEURS `id_id` | ASR train + out-of-domain test | CC-BY 4.0, read Wikipedia sentences |
+| LibriVox-Indonesia | ASR train | Public-domain audiobooks |
+| TITML-IDN | ASR train, speaker model | Research use only, on request |
+| **MK Risalah Sidang + audio** (mkri.id) | Legal-domain ASR training (after forced alignment), **legal test set**, speaker and role models, LM text | Public. 3–5 hearings are kept strictly for testing |
+| Court decisions (Direktori Putusan MA), Wikipedia id | Language model, punctuation model | Text only |
+| IndoSum | Summary model | News summarization dataset |
+| **Moot court recordings** (*peradilan semu*) | Criminal-trial test set, role classifier | Record **with written consent** of every participant |
 
 ### 4.2 Metrics
 
-| What | Metric | Target (MVP) |
+| What | Metric | Target |
 |---|---|---|
-| Transcript accuracy | **WER**, **CER** vs. reference | WER ≤ 20% on MK audio (clean room mic) |
-| Legal accuracy | **Legal-entity recall**: share of `Pasal …`, `UU Nomor …`, money amounts, case numbers that appear correctly | ≥ 90% |
-| Speaker labels | **DER** (diarization error rate) | ≤ 25% live, ≤ 15% after offline pass |
-| Speed | Latency from speech to committed text; real-time factor (RTF) | Committed text ≤ 3 s behind; RTF < 0.5 on GPU |
-| Summary | ROUGE-L vs. a human-written summary + **human rating** (1–5) by law students on correctness, coverage, usefulness | Avg. ≥ 3.5 / 5, **0 invented facts** |
+| Transcript accuracy | **WER**, **CER**; ablation greedy vs. beam vs. beam+LM vs. +hotwords | Set after the first baseline (Phase 11); beam+LM must clearly beat greedy on MK test |
+| Legal accuracy | **Legal-entity recall**: share of `Pasal …`, `UU Nomor …`, money amounts, case numbers that appear correctly | Report; improve with LM + hotwords |
+| Punctuation | F1 per mark | Report |
+| Speaker labels | **EER** (embedding), **DER** (pipeline) | Better than spectral baseline |
+| Roles | macro-F1 | Better than rule baseline |
+| Speed | Latency to committed text; real-time factor (RTF) | Committed text ≤ 3 s behind; RTF < 0.5 on GPU |
+| Summary | ROUGE vs. TextRank + **human rating** (1–5) | **0 unsupported points** |
 
-The 0-invented-facts rule is checked by following each summary point's source link back to the transcript.
+A model trained from scratch on ~50 h of speech will be far less accurate than large pretrained models. The
+value of the project is the full pipeline, the legal-domain adaptation (LM, normalization, hotwords) and a
+careful evaluation of what each component contributes. All results go in [RESULTS.md](RESULTS.md).
 
 ## 5. Phases (one Git commit per phase)
 
-| Phase | Deliverable | Done when |
+| Phase | Deliverable | Status |
 |---|---|---|
-| **0. Plan & skeleton** | This plan, architecture, repo layout, config, `.gitignore` | Docs reviewed by the whole group |
-| **1. Audio input & voice detection** | Read mic / file / browser audio as 16 kHz mono; detect speech vs. silence | Unit tests pass on synthetic audio |
-| **2. Streaming speech-to-text** | Engine wrapper + LocalAgreement streaming; legal word hints for the model | Simulated live run on a file prints stable text |
-| **3. Speakers & roles** | Online speaker clustering, offline pyannote pass, role suggestions | Synthetic two-speaker test separates speakers |
-| **4. Legal text clean-up** | Numbers → digits for Pasal/ayat/UU/Rupiah, glossary spelling fixes | Normalization tests pass |
-| **5. Summarization** | Structured summary with source links, extractive summary, optional LLM | Summary of demo hearing has every point traceable |
-| **6. App: API, storage, live web page** | FastAPI server, WebSocket live stream, SQLite, browser UI | Speak into the browser and see the transcript live |
-| **7. Export & evaluation** | BAS draft .docx/.srt/.txt/.json, WER/CER/DER/ROUGE tools, MK risalah parser, CI | Evaluation report on at least 3 MK hearings |
+| **0. Plan & skeleton** | Plan, architecture, repo layout, config, `.gitignore` | ✅ |
+| **1. Audio input & voice detection** | Mic / file / browser audio as 16 kHz mono; energy VAD | ✅ |
+| **2. Streaming speech-to-text** | Engine interface + LocalAgreement streaming | ✅ |
+| **3. Speakers & roles** | Online speaker clustering, role suggestions | ✅ |
+| **4. Legal text clean-up** | Numbers → digits for Pasal/ayat/UU/Rupiah, glossary | ✅ |
+| **5. Summarization** | Structured summary with source links, TextRank overview | ✅ |
+| **6. App** | FastAPI, WebSocket, SQLite, browser UI | ✅ |
+| **7. Export & evaluation** | .docx/.srt/.txt/.json, WER/CER/DER/ROUGE, MK risalah parser, CI | ✅ |
+| **8. Requirement change** | Remove every pretrained model and API; docs updated to the own-model plan | ✅ |
+| **9. Data pipeline** | Prep scripts per dataset, training-text normalizer, manifests, alignment module, `DATA.md` | |
+| **10. Features & loader** | Log-mel, SpecAugment, speed perturb, noise mixing, char tokenizer, bucketed loader | |
+| **11. Acoustic model** | Own Conformer-CTC, training script, greedy decoder, CTC timestamps, `CTCEngine` | |
+| **12. Decoder + legal LM** | Own Kneser-Ney n-gram, CTC prefix beam search + LM + hotwords, α/β tuning | |
+| **13. Domain data + streaming** | Forced alignment of MK hearings → round-2 training; chunk-masked streaming; live app | |
+| **14. Punctuation** | BiLSTM punctuation & capitalization tagger | |
+| **15. Speakers (+ VAD)** | Own speaker-embedding model, offline agglomerative clustering, optional GRU VAD | |
+| **16. Roles & summary** | Role classifier on Risalah turns; extractive summary model on IndoSum | |
+| **17. Evaluation & demo** | `RESULTS.md` complete, error analysis, final README, demo | |
 
-### Suggested timeline (adjust to the semester calendar)
+### Suggested timeline (compress to fit the semester deadline)
 
-| Week | Work |
+| Week | Phases |
 |---|---|
-| 1 | Phase 0–1. Everyone installs the environment; collect 3–5 MK hearings (audio + risalah). |
-| 2–3 | Phase 2. Compare `large-v3-turbo` vs. Indonesian fine-tuned model on MK audio (first WER table). |
-| 4 | Phase 3. Diarization; record a moot-court session with consent. |
-| 5 | Phase 4. Normalization rules driven by real errors seen in weeks 2–3. |
-| 6–7 | Phase 5. Summary; law-student rating rubric. |
-| 8–9 | Phase 6. Live web app; test in a mock hearing. |
-| 10 | Phase 7. Full evaluation, report, demo video. |
+| 1 | 8, 9 (start downloads early, they are slow) |
+| 2 | 10, 11 (first training run starts by end of week) |
+| 3 | 11 (round-1 model), 12 |
+| 4 | 13 (alignment + round 2 training) |
+| 5 | 13 (streaming in app), 14 |
+| 6 | 15 |
+| 7 | 16 |
+| 8 | 17, buffer |
 
 ### Suggested team split (for 4–5 people)
 
 | Role | Owns |
 |---|---|
-| Audio & ASR | Phases 1–2, model comparison, latency |
-| Speakers | Phase 3, DER evaluation |
-| Language & summary | Phases 4–5, legal glossary, human rating |
-| App | Phase 6, web UI, export |
-| Evaluation & report | Data collection, Phase 7, slides, consent forms |
+| Data | Phase 9, alignment, data card, consent forms for moot court |
+| Acoustic model | Phases 10, 11, 13 (training runs, GPU quota planning) |
+| Decoder & language | Phases 12, 14 (n-gram LM, beam search, punctuation) |
+| Speakers & roles | Phases 15, 16 (role part) |
+| App, summary & evaluation | Phase 16 (summary part), 17, web demo, report |
 
 ## 6. Risks and how we handle them
 
-| Risk | Impact | Mitigation |
-|---|---|---|
-| Courtroom audio is noisy, far from the mic, people talk over each other | High WER | Use the court's own mic/mixer output if possible; VAD; offline re-transcription pass; report WER per condition |
-| Model hallucinates text during silence or noise | Fake words in a legal record | VAD gating, `condition_on_previous_text=False`, highlight low-confidence words for the clerk |
-| Legal terms and names mis-recognised | Wrong Pasal = serious error | Glossary prompt/hotwords, normalization rules, legal-entity recall metric, clerk review |
-| Summary invents facts | Misleading record | Structured extraction first; LLM must cite line IDs; uncited points are dropped; "DRAF" watermark |
-| No GPU available | Too slow for real time | `small`/`medium` model on CPU with int8; offline mode for full accuracy |
-| Speaker labels wrong when voices are similar | Confused BAS | Clerk can fix labels; enrolment stretch goal; offline pyannote pass |
-| Regional languages/dialects mixed in (Jawa, Sunda …) | Lower accuracy | Note in the report; out of MVP scope |
+| Risk | Mitigation |
+|---|---|
+| Too little data for from-scratch ASR | Strong augmentation, small model, LM trained on large legal text, domain data from MK alignment, report honestly |
+| Training sessions cut off (Kaggle/Colab) | Resume from checkpoint; save often |
+| MK audio and Risalah do not match exactly (Risalah is lightly edited) | Alignment score filter; CER threshold per segment |
+| Test leakage | Fix MK test hearings in Phase 9; exclude their text from LM and punctuation data |
+| Courtroom noise, overlapping speech | Noise augmentation; VAD; clerk edits; report WER per condition |
+| Wrong legal numbers / articles | LM + hotwords + normalization rules; legal-entity recall metric |
+| Summary unsupported points | Extractive only (sentences copied from the transcript) + source ids |
+| Regional languages/dialects mixed in (Jawa, Sunda …) | Note in the report; out of scope |
 
 ## 7. Legal and ethical notes
 
@@ -184,7 +223,12 @@ The 0-invented-facts rule is checked by following each summary point's source li
 - UU No. 20 Tahun 2025 tentang Kitab Undang-Undang Hukum Acara Pidana (Pasal 256 — Berita Acara Sidang).
 - PERMA No. 5 Tahun 2020 jo. PERMA No. 6 Tahun 2020 tentang Protokol Persidangan dan Keamanan dalam Lingkungan Pengadilan.
 - SEMA No. 4 Tahun 2012 tentang Perekaman Proses Persidangan.
-- Macháček, Dabre, Bojar (2023). *Turning Whisper into Real-Time Transcription System.* IJCNLP-AACL demo.
-- Radford et al. (2023). *Robust Speech Recognition via Large-Scale Weak Supervision* (Whisper).
-- pyannote.audio 4.0 / `speaker-diarization-community-1`.
+- Gulati et al. (2020). *Conformer: Convolution-augmented Transformer for Speech Recognition.* Interspeech.
+- Graves et al. (2006). *Connectionist Temporal Classification.* ICML.
+- Park et al. (2019). *SpecAugment.* Interspeech.
+- Chen & Goodman (1999). *An empirical study of smoothing techniques for language modeling* (modified Kneser-Ney).
+- Snyder et al. (2018). *X-vectors: Robust DNN embeddings for speaker recognition.* ICASSP.
+- Macháček, Dabre, Bojar (2023). *Turning Whisper into Real-Time Transcription System.* IJCNLP-AACL demo
+  (source of the LocalAgreement-2 policy; we use the policy only, not the model).
+- Ardila et al. (2020). *Common Voice.* LREC. Conneau et al. (2022). *FLEURS.* Kurniawan & Louvan (2018). *IndoSum.*
 - Mahkamah Konstitusi RI — Risalah Sidang archive, https://www.mkri.id/perkara/persidangan/risalah

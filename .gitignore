@@ -41,11 +41,25 @@ reports/
 *.sqlite3
 *.db-journal
 
+# Project brief (kept out of Git on purpose)
+PROJECT_BRIEF.md
+
 # ---------------------------------------------------------------
-# Downloaded models and caches (large files)
+# Trained models, training runs, archives and caches (large files)
+# (only the top-level models/ folder: sidang/models/ is our source code)
 # ---------------------------------------------------------------
-models/
+/models/
 checkpoints/
+runs/
+wandb/
+*.arpa
+*.arpa.gz
+*.npy
+*.npz
+*.tar
+*.tar.gz
+*.tgz
+*.zip
 *.bin
 *.pt
 *.pth

@@ -1,8 +1,7 @@
 """Transcribe a recorded hearing (offline mode) and write transcript + summary files.
 
     python scripts/transcribe.py hearing.mp3 --case "123/Pid.Sus/2025/PN Contoh" --out exports/
-    python scripts/transcribe.py hearing.mp3 --model small --device cpu
-    python scripts/transcribe.py hearing.mp3 --pyannote            # accurate speaker pass (needs HF_TOKEN)
+    python scripts/transcribe.py hearing.mp3 --checkpoint checkpoints/asr/best.pt --device cpu
     python scripts/transcribe.py --demo                            # fictional demo, no model needed
 
 Writes <name>.json, <name>.txt, <name>.srt, <name>.docx and <name>.summary.md
@@ -19,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sidang.audio import iter_chunks, load_audio  # noqa: E402
 from sidang.config import load_settings  # noqa: E402
-from sidang.diarization import RoleSuggester, make_embedder, relabel_by_overlap  # noqa: E402
+from sidang.diarization import RoleSuggester, make_embedder  # noqa: E402
 from sidang.export import export  # noqa: E402
 from sidang.models import SessionInfo  # noqa: E402
 from sidang.pipeline import LivePipeline  # noqa: E402
@@ -33,18 +32,19 @@ def main() -> None:
     ap.add_argument("--case", default="")
     ap.add_argument("--court", default="")
     ap.add_argument("--agenda", default="")
-    ap.add_argument("--model")
+    ap.add_argument("--checkpoint", help="our trained acoustic model (.pt)")
     ap.add_argument("--device")
-    ap.add_argument("--embedder", choices=["spectral", "pyannote"])
-    ap.add_argument("--pyannote", action="store_true", help="re-label speakers with pyannote community-1")
-    ap.add_argument("--speakers", type=int, help="number of speakers, if known (pyannote pass)")
-    ap.add_argument("--summary", default="extractive", choices=["structured", "extractive", "llm"])
+    ap.add_argument("--decoder", choices=["greedy", "beam"])
+    ap.add_argument("--embedder", choices=["spectral"])
+    ap.add_argument("--summary", default="extractive", choices=["structured", "extractive"])
     ap.add_argument("--out", default="exports")
     args = ap.parse_args()
 
     over = {"asr": {}, "diarization": {}}
-    if args.model:
-        over["asr"]["model"] = args.model
+    if args.checkpoint:
+        over["asr"]["checkpoint"] = args.checkpoint
+    if args.decoder:
+        over["asr"]["decoder"] = args.decoder
     if args.device:
         over["asr"]["device"] = args.device
     if args.embedder:
@@ -77,11 +77,6 @@ def main() -> None:
     took = time.monotonic() - t0
     print(f"\n{len(utts)} lines, audio {len(audio) / sr:.0f}s, processed in {took:.0f}s "
           f"(real-time factor {took / max(1e-9, len(audio) / sr):.2f})")
-
-    if args.pyannote:
-        from sidang.diarization import PyannoteDiarizer
-        turns = PyannoteDiarizer()(audio, sr, num_speakers=args.speakers)
-        relabel_by_overlap(utts, turns)
 
     roles = RoleSuggester()
     for u in utts:

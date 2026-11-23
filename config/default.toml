@@ -1,31 +1,34 @@
 # Default settings. Override with config/local.toml (git-ignored)
-# or environment variables like SIDANG_ASR__MODEL=small
+# or environment variables like SIDANG_ASR__DEVICE=cpu
+# Every model used here is trained by the group from random weights (see PROJECT_BRIEF / docs/PLAN.md).
 
 [audio]
 sample_rate = 16000
 chunk_ms = 500
 
 [vad]
-engine = "energy"          # "energy" (no download) or "silero"
-threshold = 0.5            # silero probability threshold
+engine = "energy"          # "energy" (rule-based); own GRU model planned in Phase 15
 energy_ratio = 3.0         # energy VAD: speech if RMS > ratio * noise floor
 min_speech_ms = 250
 min_silence_ms = 800       # silence that ends an utterance
 max_utterance_s = 30.0     # force a cut on very long monologues
 
 [asr]
-engine = "faster-whisper"  # "faster-whisper" or "fake"
-model = "large-v3-turbo"
+engine = "ctc"             # "ctc" (own Conformer-CTC model) or "fake" (tests / demo)
+checkpoint = "checkpoints/asr/best.pt"
 device = "auto"            # "cuda", "cpu" or "auto"
-compute_type = "auto"      # "float16", "int8", "auto"
-language = "id"
-beam_size = 5
+decoder = "greedy"         # "greedy" or "beam" (prefix beam search, Phase 12)
+beam_size = 16
+lm_path = ""               # own n-gram language model (Phase 12); empty = no LM
+lm_weight = 0.5            # alpha
+word_bonus = 1.0           # beta
+use_hotwords = true        # bonus for legal terms from sidang/text/glossary.py
+hotword_bonus = 2.0
 step_s = 1.0               # how often the buffer is re-transcribed
 buffer_trim_s = 15.0       # cut the buffer when longer than this
-use_legal_prompt = true
 
 [diarization]
-embedder = "spectral"      # "spectral" (no download) or "pyannote"
+embedder = "spectral"      # "spectral" baseline; own speaker-embedding model in Phase 15
 threshold = 0.6            # cosine similarity to join an existing speaker (tune per embedder)
 max_speakers = 12
 min_utterance_s = 0.6      # shorter utterances reuse the previous speaker
@@ -36,12 +39,8 @@ fix_glossary = true
 remove_fillers = false     # BAS is usually verbatim; turn on for cleaner reading
 
 [summarize]
-engine = "structured"      # "structured", "extractive" or "llm"
+engine = "structured"      # "structured" or "extractive"
 max_sentences = 8
-llm_base_url = "http://localhost:11434/v1"
-llm_model = "qwen2.5:7b-instruct"
-llm_api_key = ""
-llm_timeout_s = 120
 
 [storage]
 db_path = "data/sidang.db"

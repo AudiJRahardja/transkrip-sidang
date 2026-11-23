@@ -4,7 +4,7 @@ from sidang.config import load_settings
 def test_defaults_load():
     s = load_settings(env={})
     assert s.audio.sample_rate == 16000
-    assert s.asr.language == "id"
+    assert s.asr.engine == "ctc"
 
 
 def test_env_override_casts_types():

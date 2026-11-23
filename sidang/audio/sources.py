@@ -1,6 +1,6 @@
 """Where audio comes from: files, the local microphone, or raw bytes from a browser.
 
-Everything is converted to 16 kHz mono float32 in [-1, 1], the format Whisper expects.
+Everything is converted to 16 kHz mono float32 in [-1, 1], the format our speech model is trained on.
 """
 
 from __future__ import annotations

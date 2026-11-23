@@ -25,6 +25,7 @@ from ..export import MEDIA, export
 from ..models import ROLES, SessionInfo
 from ..pipeline import LivePipeline
 from ..storage import Repository
+from ..summarize import ENGINES as SUMMARY_ENGINES
 from ..summarize import summarize, summary_to_markdown
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -111,7 +112,7 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
     @app.get("/api/info")
     def info():
         return {"roles": ROLES, "demo": app.state.demo, "asr_engine": "demo" if demo else settings.asr.engine,
-                "asr_model": settings.asr.model, "summary_engines": ["structured", "extractive", "llm"]}
+                "asr_model": settings.asr.checkpoint, "summary_engines": list(SUMMARY_ENGINES)}
 
     # ------------------------------------------------------------------ sessions
     @app.post("/api/sessions")
@@ -165,8 +166,8 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
     @app.post("/api/sessions/{sid}/summary")
     def make_summary(sid: int, engine: str = "extractive"):
         need_session(sid)
-        if engine not in ("structured", "extractive", "llm"):
-            raise HTTPException(422, "engine harus structured, extractive atau llm")
+        if engine not in SUMMARY_ENGINES:
+            raise HTTPException(422, "engine harus structured atau extractive")
         s = summarize(repo_().list_utterances(sid), settings, engine=engine)
         content = s.to_dict()
         content["markdown"] = summary_to_markdown(s)

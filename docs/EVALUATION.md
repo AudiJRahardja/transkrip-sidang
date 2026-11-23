@@ -27,24 +27,21 @@ Use the files only for study, keep them out of Git, and cite the source in the r
 ## 2. Run the system
 
 ```bash
-python scripts/transcribe.py data/mk/sidang_189.wav --out exports/            # live-style pipeline
-python scripts/transcribe.py data/mk/sidang_189.wav --pyannote --out exports/ # + accurate speaker pass
+python scripts/transcribe.py data/mk/sidang_189.wav --checkpoint checkpoints/asr/best.pt --out exports/A/
+python scripts/transcribe.py data/mk/sidang_189.wav --decoder beam --out exports/B/
 ```
 
-Try model variants and keep each output in its own folder:
+Run every decoder variant and keep each output in its own folder (ablation table in `docs/RESULTS.md`):
 
-| Run | Command flags |
+| Run | What changes |
 |---|---|
-| A: large-v3-turbo (default) | `--model large-v3-turbo` |
-| B: Indonesian fine-tune | convert `cahya/whisper-medium-id` to CTranslate2 first, then `--model path/to/model` |
-| C: CPU budget | `--model small --device cpu` |
+| A: greedy | `--decoder greedy` |
+| B: beam | `--decoder beam` with `SIDANG_ASR__LM_PATH=""` |
+| C: beam + LM | `--decoder beam` with our legal n-gram LM (`SIDANG_ASR__LM_PATH=...`) |
+| D: beam + LM + hotwords | as C with `SIDANG_ASR__USE_HOTWORDS=true` |
 
-Converting a Hugging Face Whisper model for faster-whisper:
-
-```bash
-pip install ctranslate2 transformers
-ct2-transformers-converter --model cahya/whisper-medium-id --output_dir models/whisper-medium-id-ct2 --quantization float16
-```
+**Test leakage:** the MK test hearings are fixed in `docs/DATA.md`. Their audio and text must never be used
+for training the acoustic model, the language model or the punctuation model.
 
 ## 3. Score it
 
@@ -55,11 +52,11 @@ python scripts/evaluate.py --ref data/mk/ --hyp exports/ --csv reports/run_A.csv
 
 | Column | Meaning | MVP target |
 |---|---|---|
-| `wer` | word error rate after our clean-up (reference also cleaned) | ≤ 0.20 |
+| `wer` | word error rate after our clean-up (reference also cleaned) | set after the first baseline |
 | `wer_raw_model` | word error rate of the raw model output | for comparison |
 | `cer` | character error rate | — |
-| `legal_recall` | share of Pasal / UU / Rp / dates / case numbers recognized exactly | ≥ 0.90 |
-| `der` (+ miss, false alarm, confusion) | speaker labelling error | ≤ 0.25 live, ≤ 0.15 with `--pyannote` |
+| `legal_recall` | share of Pasal / UU / Rp / dates / case numbers recognized exactly | report; improve with LM |
+| `der` (+ miss, false alarm, confusion) | speaker labelling error | better than the spectral baseline |
 | `rouge_l_f1` | summary overlap with a human summary (`--summary-ref`) | — (use human rating) |
 
 Notes:

@@ -2,15 +2,11 @@
 
 Two voices are compared by cosine similarity (1.0 = identical direction).
 
-* SpectralEmbedder - average shape of the log-mel spectrum. No download; good enough for the
-  synthetic test voices and a rough baseline. Not reliable for real courtroom speech.
-* PyannoteEmbedder - WeSpeaker ResNet34 trained on VoxCeleb (via pyannote.audio). Use this for
-  real hearings. Needs `pip install pyannote.audio` and a Hugging Face token.
+* SpectralEmbedder - average shape of the log-mel spectrum. No training needed; good enough for the
+  synthetic test voices and the baseline our own speaker-embedding model (Phase 15) has to beat.
 """
 
 from __future__ import annotations
-
-import os
 
 import numpy as np
 
@@ -59,28 +55,8 @@ class SpectralEmbedder:
         return vec / (np.linalg.norm(vec) + 1e-9)
 
 
-class PyannoteEmbedder:
-    def __init__(self, model: str = "pyannote/wespeaker-voxceleb-resnet34-LM", token: str | None = None,
-                 sample_rate: int = 16000):
-        try:
-            import torch
-            from pyannote.audio import Inference, Model
-        except ImportError as exc:
-            raise RuntimeError("Install pyannote.audio to use real speaker embeddings") from exc
-        self.torch = torch
-        self.sr = sample_rate
-        m = Model.from_pretrained(model, token=token or os.getenv("HF_TOKEN"))
-        self.inference = Inference(m, window="whole")
-        if torch.cuda.is_available():
-            self.inference.to(torch.device("cuda"))
-
-    def __call__(self, audio: np.ndarray) -> np.ndarray:
-        wav = self.torch.from_numpy(audio.astype(np.float32))[None, :]
-        vec = np.asarray(self.inference({"waveform": wav, "sample_rate": self.sr})).reshape(-1)
-        return vec / (np.linalg.norm(vec) + 1e-9)
-
-
 def make_embedder(settings):
-    if settings.diarization.embedder == "pyannote":
-        return PyannoteEmbedder(sample_rate=settings.audio.sample_rate)
-    return SpectralEmbedder(settings.audio.sample_rate)
+    name = settings.diarization.embedder
+    if name == "spectral":
+        return SpectralEmbedder(settings.audio.sample_rate)
+    raise ValueError(f"Unknown speaker embedder: {name}")

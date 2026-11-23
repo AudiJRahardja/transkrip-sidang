@@ -21,7 +21,7 @@ ENV_PREFIX = "SIDANG_"
 
 
 class Section(dict):
-    """A dict that also allows attribute access: settings.asr.model."""
+    """A dict that also allows attribute access: settings.asr.checkpoint."""
 
     def __getattr__(self, name: str) -> Any:
         try:

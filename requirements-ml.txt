@@ -1,6 +1,6 @@
-# Real models (install on the machine that runs the hearings)
+# Training and running our own models (install on the machine that trains or runs hearings).
+# Only general-purpose libraries: no pretrained weights are downloaded by anything in this repo.
 -r requirements.txt
-faster-whisper>=1.1        # Whisper speech-to-text (large-v3-turbo, Indonesian fine-tunes)
+torch>=2.2                 # our Conformer-CTC, speaker, punctuation and summary models
+torchaudio>=2.2            # feature extraction (log-mel) and resampling only
 sounddevice>=0.4           # local microphone input
-torch>=2.2                 # Silero VAD and pyannote
-pyannote.audio>=4.0        # speaker embeddings + offline diarization (needs HF_TOKEN)
