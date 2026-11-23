@@ -3,4 +3,5 @@
 -r requirements.txt
 torch>=2.2                 # our Conformer-CTC, speaker, punctuation and summary models
 torchaudio>=2.2            # feature extraction (log-mel) and resampling only
+soundfile>=0.12            # reading/writing training audio (WAV, MP3, FLAC)
 sounddevice>=0.4           # local microphone input

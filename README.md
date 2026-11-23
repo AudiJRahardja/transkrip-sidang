@@ -101,7 +101,7 @@ Not in Git (see `.gitignore`): `.env`, tokens, audio, datasets, transcripts, exp
 | 6 | API, storage, live web page | ✅ |
 | 7 | Export & evaluation | ✅ |
 | 8 | Requirement change: remove every pretrained model and API | ✅ |
-| 9 | Data pipeline | |
+| 9 | Data pipeline | ✅ |
 | 10 | Features, tokenizer, data loader | |
 | 11 | Own Conformer-CTC acoustic model + training | |
 | 12 | Own decoder + legal language model | |

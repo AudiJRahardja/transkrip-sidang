@@ -16,7 +16,7 @@ config/local.toml
 # ---------------------------------------------------------------
 # Court audio, transcripts and exports (personal data — UU PDP)
 # ---------------------------------------------------------------
-data/
+/data/
 recordings/
 exports/
 outputs/
