@@ -1,0 +1,6 @@
+# Real models (install on the machine that runs the hearings)
+-r requirements.txt
+faster-whisper>=1.1        # Whisper speech-to-text (large-v3-turbo, Indonesian fine-tunes)
+sounddevice>=0.4           # local microphone input
+torch>=2.2                 # Silero VAD and pyannote
+pyannote.audio>=4.0        # speaker embeddings + offline diarization (needs HF_TOKEN)

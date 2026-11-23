@@ -30,7 +30,7 @@ Mic ─► Voice detection ─► Streaming speech-to-text ─► Speaker + role
 |---|---|---|
 | 0 | Plan, architecture, repo skeleton | ✅ |
 | 1 | Audio input & voice detection | ✅ |
-| 2 | Streaming speech-to-text | ⏳ |
+| 2 | Streaming speech-to-text | ✅ |
 | 3 | Speakers & roles | ⏳ |
 | 4 | Legal text clean-up | ⏳ |
 | 5 | Summarization | ⏳ |
