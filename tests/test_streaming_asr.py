@@ -28,8 +28,17 @@ def test_repeated_words_after_commit_are_dropped():
     hb.insert([w(0, .5, "Yang"), w(.5, 1, "Mulia")])
     hb.flush()
     # model repeats "Mulia" with a slightly shifted time
-    hb.insert([w(.95, 1.2, "Mulia"), w(1.2, 1.6, "izin")])
+    hb.insert([w(.8, 1.05, "Mulia"), w(1.2, 1.6, "izin")])
     assert [x.text for x in hb.new] == ["izin"]
+
+
+def test_real_repeated_word_is_kept():
+    hb = HypothesisBuffer()
+    for _ in range(2):
+        hb.insert([w(0, .5, "sesuai"), w(.5, 1, "undang")])
+        hb.flush()
+    hb.insert([w(1.0, 1.4, "undang"), w(1.4, 1.8, "nomor")])
+    assert [x.text for x in hb.new] == ["undang", "nomor"]
 
 
 def test_streaming_transcriber_reconstructs_sentence():

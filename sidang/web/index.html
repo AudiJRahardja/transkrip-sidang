@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transkrip Sidang</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%237a1f1f'/></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">Transkrip Sidang <span class="muted">draf berita acara</span></div>
+    <div id="status" class="pill">Siap</div>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="card session">
+        <div class="grid">
+          <label>Nomor perkara <input id="case" placeholder="123/Pid.Sus/2025/PN ..."></label>
+          <label>Pengadilan <input id="court" placeholder="Pengadilan Negeri ..."></label>
+          <label>Agenda <input id="agenda" placeholder="Pemeriksaan saksi"></label>
+        </div>
+        <div class="actions">
+          <button id="btn-mic" class="primary">● Mulai rekam</button>
+          <button id="btn-demo" hidden>▶ Jalankan demo</button>
+          <label class="file-btn">⤒ Unggah rekaman<input id="file" type="file" accept="audio/*,video/*" hidden></label>
+          <button id="btn-stop" disabled>■ Selesai</button>
+        </div>
+        <div id="session-title" class="muted"></div>
+      </div>
+
+      <div class="card transcript-card">
+        <div class="card-head">
+          <h2>Transkrip</h2>
+          <span class="muted small">Klik teks untuk memperbaiki. Perubahan tersimpan otomatis.</span>
+        </div>
+        <ol id="transcript"></ol>
+        <div id="partial" class="partial"></div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="card">
+        <h2>Pembicara</h2>
+        <div id="speakers" class="muted small">Belum ada pembicara.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Ringkasan</h2>
+          <div>
+            <select id="sum-engine">
+              <option value="extractive">Ekstraktif</option>
+              <option value="structured">Terstruktur saja</option>
+              <option value="llm">Model bahasa (lokal)</option>
+            </select>
+            <button id="btn-sum" disabled>Buat</button>
+          </div>
+        </div>
+        <div id="summary" class="muted small">Ringkasan akan muncul di sini.</div>
+      </div>
+
+      <div class="card" id="export-card" hidden>
+        <h2>Ekspor</h2>
+        <div id="exports" class="actions"></div>
+      </div>
+
+      <div class="card">
+        <h2>Sesi sebelumnya</h2>
+        <ul id="sessions" class="sessions small"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

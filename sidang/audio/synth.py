@@ -22,8 +22,9 @@ def voice(duration: float, speaker: str = "A", sample_rate: int = 16000, seed: i
     f0, weights = VOICES[speaker]
     rng = np.random.default_rng(seed)
     t = np.arange(int(duration * sample_rate)) / sample_rate
-    vibrato = 1 + 0.01 * np.sin(2 * np.pi * 5 * t)
-    sig = sum(w * np.sin(2 * np.pi * f0 * (k + 1) * vibrato * t) for k, w in enumerate(weights))
+    vibrato = 1 + 0.01 * np.sin(2 * np.pi * 5 * t)        # small natural pitch wobble
+    phase = 2 * np.pi * f0 * np.cumsum(vibrato) / sample_rate
+    sig = sum(w * np.sin((k + 1) * phase) for k, w in enumerate(weights))
     envelope = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 3 * t))  # syllable-like loudness changes
     sig = sig * envelope / sum(weights)
     sig += rng.normal(0, 0.003, len(t))

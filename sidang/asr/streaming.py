@@ -32,7 +32,10 @@ class HypothesisBuffer:
             for n in range(min(c, len(self.new), 5), 0, -1):
                 tail = [norm_token(w.text) for w in self.committed_in_buffer[-n:]]
                 head = [norm_token(w.text) for w in self.new[:n]]
-                if tail == head:
+                # only a repeat if those words sit in audio we already committed (a real
+                # repeated word like "undang undang" comes AFTER the committed time)
+                mid = (self.new[n - 1].start + self.new[n - 1].end) / 2
+                if tail == head and mid < self.last_committed_time:
                     self.new = self.new[n:]
                     break
 
