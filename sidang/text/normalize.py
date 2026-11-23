@@ -199,6 +199,7 @@ def normalize_text(text: str, numbers: bool = True, glossary: bool = True, fille
     if numbers:
         text = normalize_numbers(text)
     text = re.sub(r"\s+([,.?!;:])", r"\1", text)
+    text = re.sub(r"([.?!]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), text)  # new sentence
     return text[:1].upper() + text[1:] if text else text
 
 

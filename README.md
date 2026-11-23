@@ -33,6 +33,6 @@ Mic ─► Voice detection ─► Streaming speech-to-text ─► Speaker + role
 | 2 | Streaming speech-to-text | ✅ |
 | 3 | Speakers & roles | ✅ |
 | 4 | Legal text clean-up | ✅ |
-| 5 | Summarization | ⏳ |
+| 5 | Summarization | ✅ |
 | 6 | API, storage, live web page | ⏳ |
 | 7 | Export & evaluation | ⏳ |

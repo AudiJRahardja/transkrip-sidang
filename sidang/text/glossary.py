@@ -37,9 +37,21 @@ TERMS = {
     "pengadilan tinggi": "Pengadilan Tinggi",
     "undang-undang": "Undang-Undang",
     "undang undang": "Undang-Undang",
+    "hari senin": "hari Senin",
+    "hari selasa": "hari Selasa",
+    "hari rabu": "hari Rabu",
+    "hari kamis": "hari Kamis",
+    "hari jumat": "hari Jumat",
+    "hari sabtu": "hari Sabtu",
+    "hari minggu": "hari Minggu",
     "in casu": "in casu",
     "a quo": "a quo",
 }
+
+TERMS.update({"allah": "Allah", "tuhan yang maha esa": "Tuhan Yang Maha Esa"})
+TERMS.update({m: m.capitalize() for m in ["januari", "februari", "maret", "april", "juni", "juli", "agustus",
+                                          "september", "oktober", "november", "desember"]})
+TERMS["bulan mei"] = "bulan Mei"   # "mei" alone is too short to fix safely
 
 # Frequent misspellings / mishearings -> correct form
 MISSPELLINGS = {
