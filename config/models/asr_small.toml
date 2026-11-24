@@ -26,7 +26,7 @@ train = [
 dev = ["data/manifests/dev_commonvoice.jsonl", "data/manifests/dev_fleurs.jsonl"]
 max_duration = 20.0
 max_batch_seconds = 160.0   # padded audio seconds per batch (x accum_steps 2 = 320 s per update; ~2 GB GPU)
-num_workers = 6
+num_workers = 4
 speeds = [0.9, 1.0, 1.1]
 noise_dir = "data/noise"    # our own room-noise recordings (optional; skipped if missing)
 noise_prob = 0.3
