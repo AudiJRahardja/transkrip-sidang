@@ -204,6 +204,8 @@ def train(cfg: dict, args) -> dict:
             save_checkpoint(ckpt_dir / "best.pt", model, optimizer, None, state, cfg, tok)
 
     done = False
+    started = time.monotonic()
+    max_seconds = (getattr(args, "max_hours", None) or 0) * 3600
     t_log, loss_sum, loss_n, audio_s = time.monotonic(), 0.0, 0, 0.0
     while not done and state["epoch"] < epochs:
         sampler.set_epoch(state["epoch"])
@@ -250,6 +252,12 @@ def train(cfg: dict, args) -> dict:
                 if state["step"] >= total_steps:
                     done = True
                     break
+                if max_seconds and time.monotonic() - started > max_seconds:
+                    save_checkpoint(last_path, model, optimizer, scaler, state, cfg, tok)
+                    print(f"time limit reached at step {state['step']}, saved {last_path}. "
+                          f"Run the same command again to continue.", flush=True)
+                    log({"event": "time_limit", **state})
+                    return state
         if not done:
             state["epoch"] += 1
             state["batch_in_epoch"] = 0
@@ -289,6 +297,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--max-steps", type=int, help="stop after this many optimizer steps (smoke tests)")
     ap.add_argument("--eval-batches", type=int, help="evaluate on at most this many dev batches")
     ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--max-hours", type=float, help="save and stop after this many hours (free GPU sessions)")
     ap.add_argument("--eval-only", action="store_true")
     ap.add_argument("--checkpoint", help="with --eval-only")
     ap.add_argument("--manifests", nargs="+", help="with --eval-only")
