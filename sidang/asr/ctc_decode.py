@@ -1,10 +1,3 @@
-"""Greedy CTC decoding with word timestamps (pure NumPy, works on any [T, V] log-prob matrix).
-
-Greedy = take the most likely unit in every frame, merge repeats, drop blanks. Word times come from the
-CTC "spikes": a word starts at the first frame of its first character and ends after the last frame of its
-last character (× 40 ms per frame).
-"""
-
 from __future__ import annotations
 
 import numpy as np
@@ -32,7 +25,6 @@ def greedy_text(log_probs: np.ndarray, vocab: list[str], blank: int = 0) -> str:
 
 def greedy_words(log_probs: np.ndarray, vocab: list[str], space_id: int, frame_s: float, offset: float = 0.0,
                  blank: int = 0) -> list[Word]:
-    """Words with start/end time (seconds, + offset) and a confidence (mean max-probability of its chars)."""
     lp = np.asarray(log_probs)
     path = lp.argmax(axis=-1)
     best = lp.max(axis=-1)
@@ -57,7 +49,7 @@ def greedy_words(log_probs: np.ndarray, vocab: list[str], space_id: int, frame_s
                 chars, scores = [], []
             prev = p
             continue
-        if p != prev:                      # a new character (repeats of the same char are one emission)
+        if p != prev:
             if not chars:
                 first = t
             chars.append(vocab[p])

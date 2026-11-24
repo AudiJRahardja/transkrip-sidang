@@ -1,20 +1,3 @@
-"""Train our Conformer-CTC acoustic model from random weights.
-
-    python train/asr.py --config config/models/asr_small.toml            # resumes automatically
-    python train/asr.py --config config/models/asr_tiny.toml --max-steps 50
-    python train/asr.py --config ... --eval-only --checkpoint checkpoints/asr/best.pt --manifests data/manifests/test_commonvoice.jsonl
-
-Features:
-* fixed seed, duration-bucketed batches, speed perturbation + noise mixing (CPU workers),
-  SpecAugment (GPU), mixed precision (fp16 with loss scaling), AdamW, warmup + cosine LR, grad clipping
-* checkpoints: `last.pt` every `save_every_minutes` and at the end of each epoch (resume point),
-  `best.pt` whenever the dev WER (greedy decoding) improves
-* log: runs/<name>/log.jsonl (one JSON line per log step / evaluation)
-
-Free GPU sessions (Kaggle/Colab) end without warning: just run the same command again, it resumes from
-`last.pt` at the batch where it stopped.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -29,21 +12,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import numpy as np  # noqa: E402
-import torch  # noqa: E402
-import torch.nn.functional as F  # noqa: E402
-from torch.utils.data import DataLoader  # noqa: E402
+import numpy as np
+import torch
+import torch.nn.functional as F
+from torch.utils.data import DataLoader
 
-from sidang.asr.ctc_decode import greedy_text  # noqa: E402
-from sidang.eval.metrics import cer as cer_fn  # noqa: E402
-from sidang.eval.metrics import edit_ops, normalize_for_wer  # noqa: E402
-from sidang.features.augment import WaveAugment  # noqa: E402
-from sidang.features.dataset import ASRDataset, DurationBatchSampler, collate, load_manifests  # noqa: E402
-from sidang.features.tokenizer import CharTokenizer  # noqa: E402
-from sidang.models.conformer import ConformerConfig, build_model, noam_cosine_lr  # noqa: E402
+from sidang.asr.ctc_decode import greedy_text
+from sidang.eval.metrics import cer as cer_fn
+from sidang.eval.metrics import edit_ops, normalize_for_wer
+from sidang.features.augment import WaveAugment
+from sidang.features.dataset import ASRDataset, DurationBatchSampler, collate, load_manifests
+from sidang.features.tokenizer import CharTokenizer
+from sidang.models.conformer import ConformerConfig, build_model, noam_cosine_lr
 
 
-# ---------------------------------------------------------------------------------------------- config
 def load_config(path: str | Path) -> dict:
     with open(path, "rb") as fh:
         cfg = tomllib.load(fh)
@@ -64,10 +46,8 @@ def seed_everything(seed: int) -> None:
     torch.manual_seed(seed)
 
 
-# ---------------------------------------------------------------------------------------------- core steps
 def ctc_loss(log_probs: torch.Tensor, olen: torch.Tensor, targets: torch.Tensor, tlen: torch.Tensor,
              blank: int = 0) -> torch.Tensor:
-    """Mean CTC loss per utterance (fp32). Impossible alignments give 0 (zero_infinity)."""
     loss = F.ctc_loss(log_probs.float().transpose(0, 1), targets, olen, tlen, blank=blank,
                       reduction="sum", zero_infinity=True)
     return loss / log_probs.shape[0]
@@ -137,14 +117,13 @@ def make_loader(manifests: list[str], tok: CharTokenizer, data_cfg: dict, train:
 
 
 def _worker_init(worker_id: int) -> None:
-    torch.set_num_threads(1)          # many workers x many threads each would oversubscribe the CPU
+    torch.set_num_threads(1)
     info = torch.utils.data.get_worker_info()
     ds = info.dataset
     if ds.augment is not None:
         ds.augment.rng.seed(torch.initial_seed() % 2**31 + worker_id)
 
 
-# ---------------------------------------------------------------------------------------------- training
 def train(cfg: dict, args) -> dict:
     tcfg, dcfg = cfg["train"], cfg["data"]
     seed = tcfg.get("seed", 1234)
@@ -185,7 +164,6 @@ def train(cfg: dict, args) -> dict:
         print(f"resumed from {last_path}: step {state['step']}, epoch {state['epoch']}, "
               f"batch {state['batch_in_epoch']}, best WER {state['best_wer']:.4f}", flush=True)
     elif tcfg.get("init_from"):
-        # continue from our own earlier model (weights only; new optimizer and LR schedule)
         init_path = resolve(tcfg["init_from"])
         init = torch.load(init_path, map_location=device, weights_only=False)
         model.load_state_dict(init["model"])
@@ -200,7 +178,7 @@ def train(cfg: dict, args) -> dict:
 
     accum = tcfg.get("accum_steps", 1)
     log_every = tcfg.get("log_every", 50)
-    eval_every = tcfg.get("eval_every_steps")            # None = once per epoch
+    eval_every = tcfg.get("eval_every_steps")
     save_every = tcfg.get("save_every_minutes", 15) * 60
     grad_clip = tcfg.get("grad_clip", 5.0)
     blank = tok.blank_id
@@ -285,7 +263,6 @@ def train(cfg: dict, args) -> dict:
 
 
 def _skip_batches(loader, sampler, n: int):
-    """Resume mid-epoch: iterate a loader over the remaining batches only."""
     remaining = sampler.batches[n:]
     sub = DataLoader(loader.dataset, batch_sampler=remaining, collate_fn=collate,
                      num_workers=loader.num_workers, pin_memory=loader.pin_memory,
@@ -293,7 +270,6 @@ def _skip_batches(loader, sampler, n: int):
     return sub
 
 
-# ---------------------------------------------------------------------------------------------- eval only
 def eval_only(cfg: dict, args) -> None:
     from sidang.asr.ctc_engine import load_checkpoint
 
@@ -307,7 +283,7 @@ def eval_only(cfg: dict, args) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Train or evaluate the speech recognition model.")
     ap.add_argument("--config", required=True)
     ap.add_argument("--device")
     ap.add_argument("--max-steps", type=int, help="stop after this many optimizer steps (smoke tests)")

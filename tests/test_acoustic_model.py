@@ -4,9 +4,9 @@ import pytest
 torch = pytest.importorskip("torch")
 pytest.importorskip("torchaudio")
 
-from sidang.asr.ctc_decode import collapse, greedy_text, greedy_words  # noqa: E402
-from sidang.features.tokenizer import CharTokenizer  # noqa: E402
-from sidang.models.conformer import ConformerConfig, build_model, chunk_attention_mask, noam_cosine_lr  # noqa: E402
+from sidang.asr.ctc_decode import collapse, greedy_text, greedy_words
+from sidang.features.tokenizer import CharTokenizer
+from sidang.models.conformer import ConformerConfig, build_model, chunk_attention_mask, noam_cosine_lr
 
 TINY = ConformerConfig(d_model=32, n_layers=2, n_heads=2, ff_mult=2, conv_kernel=7, dropout=0.0,
                        subsample_channels=16, time_masks_max=2, freq_width=5)
@@ -17,7 +17,7 @@ def test_shapes_and_lengths():
     wave = torch.randn(2, 32000) * 0.1
     lp, olen = model(wave, torch.tensor([32000, 16000]))
     assert lp.shape[0] == 2 and lp.shape[2] == 30
-    assert olen.tolist()[0] == lp.shape[1] == 48 and olen.tolist()[1] == 23   # 40 ms per frame
+    assert olen.tolist()[0] == lp.shape[1] == 48 and olen.tolist()[1] == 23
     assert torch.allclose(lp.exp().sum(-1), torch.ones(2, lp.shape[1]), atol=1e-4)
 
 
@@ -43,8 +43,8 @@ def test_chunk_mask_and_lr_schedule():
 
 
 def test_greedy_decoding_with_timestamps():
-    vocab = CharTokenizer().vocab           # 0 blank, 1 space, 2 ', 3 -, 4 a, 5 b ...
-    path = [0, 4, 4, 0, 5, 1, 1, 0, 5, 5, 0, 5, 0]   # "ab" then "bb" (repeat separated by blank)
+    vocab = CharTokenizer().vocab
+    path = [0, 4, 4, 0, 5, 1, 1, 0, 5, 5, 0, 5, 0]
     lp = np.full((len(path), 30), -10.0)
     lp[np.arange(len(path)), path] = -0.01
     assert collapse(np.array(path)) == [4, 5, 1, 5, 5]
@@ -57,7 +57,6 @@ def test_greedy_decoding_with_timestamps():
 
 
 def _synthetic_utterance(text: str, rng: np.random.Generator, sr: int = 16000) -> np.ndarray:
-    """Each character is a 120 ms tone with its own pitch, so the audio really spells the text."""
     out = []
     for ch in text:
         t = np.arange(int(0.12 * sr)) / sr
@@ -68,7 +67,6 @@ def _synthetic_utterance(text: str, rng: np.random.Generator, sr: int = 16000) -
 
 
 def test_tiny_model_overfits_five_samples():
-    """The whole training path (features, model, CTC loss, decoding) can learn: 5 samples are memorized."""
     from train.asr import ctc_loss
 
     torch.manual_seed(0)
@@ -101,7 +99,6 @@ def test_tiny_model_overfits_five_samples():
 
 
 def test_ctc_engine_round_trip(tmp_path):
-    """A saved checkpoint loads into CTCEngine and returns Word objects with absolute times."""
     from sidang.asr.ctc_engine import CTCEngine
 
     tok = CharTokenizer()

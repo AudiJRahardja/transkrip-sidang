@@ -1,12 +1,3 @@
-"""Clean up raw speech-to-text output into the written style of a court record.
-
-    pasal tiga ratus empat puluh ayat satu KUHP   -> Pasal 340 ayat (1) KUHP
-    undang undang nomor dua puluh tahun dua ribu dua puluh lima -> Undang-Undang Nomor 20 Tahun 2025
-    lima ratus juta rupiah                        -> Rp500.000.000
-    pukul sembilan tiga puluh                     -> pukul 09.30
-    penasehat hukum                               -> Penasihat Hukum
-"""
-
 from __future__ import annotations
 
 import re
@@ -38,7 +29,6 @@ def _rupiah(n: int) -> str:
 
 
 def _num(toks: list[_Tok], i: int) -> tuple[int, int] | None:
-    """Parse a number at i, stopping at tokens that carry punctuation (a comma ends the number)."""
     lows = []
     for t in toks[i:]:
         lows.append(t.low)
@@ -59,7 +49,6 @@ def normalize_numbers(text: str) -> str:
         t = toks[i]
         low = t.low
 
-        # Pasal <n> [ayat (<n>)] [huruf <x>]
         if low == "pasal" and (res := _num(toks, i + 1)):
             n, j = res
             parts = [f"{t.pre}Pasal {n}"]
@@ -79,14 +68,12 @@ def normalize_numbers(text: str) -> str:
             i = j
             continue
 
-        # standalone "ayat satu" -> "ayat (1)"
         if low == "ayat" and (res := _num(toks, i + 1)):
             n, j = res
             out.append(f"{t.pre}ayat ({n}){toks[j - 1].post}")
             i = j
             continue
 
-        # Undang-Undang / UU
         is_uu2 = low == "undang" and i + 1 < len(toks) and toks[i + 1].low == "undang" and not t.post
         if low in ("undang-undang", "uu") or is_uu2:
             j = i + (2 if is_uu2 else 1)
@@ -108,7 +95,6 @@ def normalize_numbers(text: str) -> str:
             i = j
             continue
 
-        # Nomor <n> (case numbers etc.)
         if low in ("nomor", "no") and (res := _num(toks, i + 1)):
             n, j = res
             word = "Nomor" if t.core[:1].isupper() else "nomor"
@@ -116,14 +102,12 @@ def normalize_numbers(text: str) -> str:
             i = j
             continue
 
-        # tahun <n>
         if low == "tahun" and (res := _num(toks, i + 1)):
             n, j = res
             out.append(f"{t.pre}{t.core} {n}{toks[j - 1].post}")
             i = j
             continue
 
-        # tanggal <n> [bulan [tahun]]
         if low == "tanggal" and (res := _num(toks, i + 1)):
             n, j = res
             text_out = f"{t.pre}{t.core} {n}"
@@ -140,7 +124,6 @@ def normalize_numbers(text: str) -> str:
             i = j
             continue
 
-        # pukul <h> [<m>]
         if low == "pukul" and (res := _num(toks, i + 1)):
             h, j = res
             minute = 0
@@ -150,14 +133,12 @@ def normalize_numbers(text: str) -> str:
             i = j
             continue
 
-        # <n> rupiah  /  Rp <n>
         if (res := _num(toks, i)) and res[1] < len(toks) and toks[res[1]].low == "rupiah" and not toks[res[1] - 1].post:
             n, j = res
             out.append(f"{t.pre}{_rupiah(n)}{toks[j].post}")
             i = j + 1
             continue
 
-        # <n> <month>  (e.g. "dua belas januari" -> "12 Januari")
         if (res := _num(toks, i)) and res[1] < len(toks) and toks[res[1]].low in MONTHS and not toks[res[1] - 1].post:
             n, j = res
             if 1 <= n <= 31:
@@ -187,7 +168,7 @@ def fix_glossary(text: str) -> str:
 def remove_fillers(text: str) -> str:
     kept = [tok for tok in text.split() if re.sub(r"\W", "", tok.lower()) not in FILLERS]
     text = " ".join(kept)
-    return re.sub(r"\b(\w+)( \1\b)+", r"\1", text, flags=re.IGNORECASE)  # "saya saya" -> "saya"
+    return re.sub(r"\b(\w+)( \1\b)+", r"\1", text, flags=re.IGNORECASE)
 
 
 def normalize_text(text: str, numbers: bool = True, glossary: bool = True, fillers: bool = False) -> str:
@@ -199,7 +180,7 @@ def normalize_text(text: str, numbers: bool = True, glossary: bool = True, fille
     if numbers:
         text = normalize_numbers(text)
     text = re.sub(r"\s+([,.?!;:])", r"\1", text)
-    text = re.sub(r"([.?!]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), text)  # new sentence
+    text = re.sub(r"([.?!]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), text)
     return text[:1].upper() + text[1:] if text else text
 
 

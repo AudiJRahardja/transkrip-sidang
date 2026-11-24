@@ -1,12 +1,3 @@
-"""summarize(utterances, settings, engine) -> Summary
-
-* "structured": rules only (agenda, parties, decisions, legal references, key points)
-* "extractive": structured + TextRank overview (our own sentence scorer replaces TextRank in Phase 16)
-
-Every point keeps the ids of the transcript lines it came from. Nothing is generated: the overview only
-copies real sentences, so it cannot invent facts.
-"""
-
 from __future__ import annotations
 
 from ..models import Utterance

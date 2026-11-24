@@ -14,7 +14,7 @@ hf_token*
 config/local.toml
 
 # ---------------------------------------------------------------
-# Court audio, transcripts and exports (personal data — UU PDP)
+# Court audio, transcripts and exports (personal data, UU PDP)
 # ---------------------------------------------------------------
 /data/
 recordings/

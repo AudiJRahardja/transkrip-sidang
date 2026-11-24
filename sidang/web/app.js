@@ -1,7 +1,3 @@
-// Transkrip Sidang - browser client.
-// Captures the microphone, converts it to 16 kHz 16-bit PCM in an AudioWorklet,
-// streams it over a WebSocket and renders transcript events.
-
 const $ = (sel) => document.querySelector(sel);
 const COLORS = ["#7a1f1f", "#1f4e7a", "#2e6b3f", "#7a5a1f", "#5a1f7a", "#1f7a74", "#7a1f5a", "#44506b"];
 
@@ -10,7 +6,6 @@ const state = {
   audioCtx: null, stream: null, node: null, demoTimer: null, demo: false,
 };
 
-// ------------------------------------------------------------------ helpers
 async function api(path, opts = {}) {
   const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
   if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
@@ -53,7 +48,6 @@ function speakerInfo(label) {
   };
 }
 
-// ------------------------------------------------------------------ transcript
 function renderUtterance(u) {
   const info = speakerInfo(u.speaker);
   const chip = el("span", { class: "chip", style: `background:${info.color}` }, info.name);
@@ -93,7 +87,6 @@ function showPartial(ev) {
   );
 }
 
-// ------------------------------------------------------------------ speakers
 async function loadSpeakers() {
   if (!state.sid) return;
   const list = await api(`/api/sessions/${state.sid}/speakers`);
@@ -112,7 +105,7 @@ function renderSpeakers() {
     const select = el("select", { onchange: async (e) => {
       await api(`/api/sessions/${state.sid}/speakers/${label}`, { method: "PUT", body: JSON.stringify({ role: e.target.value }) });
       await loadSpeakers();
-    } }, el("option", { value: "" }, "— pilih peran —"), ...state.roles.map((r) => el("option", { value: r }, r)));
+    } }, el("option", { value: "" }, "pilih peran"), ...state.roles.map((r) => el("option", { value: r }, r)));
     select.value = sp.role || "";
     const row = el("div", { class: "speaker-row" },
       el("span", { class: "chip", style: `background:${info.color}` }, label), select);
@@ -128,7 +121,6 @@ function renderSpeakers() {
   }));
 }
 
-// ------------------------------------------------------------------ summary
 function sourceLinks(ids) {
   return (ids || []).map((id) => el("a", { href: `#u-${id}`, onclick: (e) => {
     e.preventDefault();
@@ -180,7 +172,6 @@ async function makeSummary() {
   }
 }
 
-// ------------------------------------------------------------------ sessions
 async function newSession() {
   const body = { case_number: $("#case").value, court: $("#court").value, agenda: $("#agenda").value,
                  title: $("#case").value || "Sidang tanpa nomor" };
@@ -221,7 +212,6 @@ function renderExports() {
     el("a", { class: "file-btn", href: `/api/sessions/${state.sid}/export?format=${f}` }, label)));
 }
 
-// ------------------------------------------------------------------ live connection
 function connect(sid) {
   return new Promise((resolve, reject) => {
     const proto = location.protocol === "https:" ? "wss" : "ws";
@@ -247,7 +237,6 @@ function connect(sid) {
   });
 }
 
-// Worklet: mic (any sample rate) -> 16 kHz Int16 frames of ~256 ms
 const WORKLET = `
 class PcmWriter extends AudioWorkletProcessor {
   constructor() { super(); this.ratio = sampleRate / 16000; this.pos = 0; this.out = []; }
@@ -308,13 +297,13 @@ async function startDemo() {
     return;
   }
   setLive(true, "Demo berjalan");
-  const step = 4000; // 250 ms of audio
+  const step = 4000;
   let i = 0;
   state.demoTimer = setInterval(() => {
     if (i >= pcm.length || ws.readyState !== 1) { clearInterval(state.demoTimer); stop(); return; }
     ws.send(pcm.slice(i, i + step).buffer);
     i += step;
-  }, 125); // twice real-time
+  }, 125);
 }
 
 async function uploadFile(file) {
@@ -350,7 +339,6 @@ function stop() {
   stopCapture();
 }
 
-// ------------------------------------------------------------------ init
 (async function init() {
   const info = await api("/api/info");
   state.roles = info.roles;

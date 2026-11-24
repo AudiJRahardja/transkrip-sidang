@@ -1,8 +1,3 @@
-"""Extractive summary with TextRank: pick the sentences most similar to the rest of the hearing.
-
-No model download, never invents text (it only selects real sentences).
-"""
-
 from __future__ import annotations
 
 import math
@@ -49,13 +44,11 @@ def textrank(sentences: list[Sentence], damping: float = 0.85, iters: int = 50) 
     score = np.ones(len(sentences)) / len(sentences)
     for _ in range(iters):
         score = (1 - damping) / len(sentences) + damping * trans.T @ score
-    # slight preference for informative (longer) sentences
     lengths = np.array([len(tokenize(s.text)) for s in sentences], dtype=float)
     return score * np.log1p(lengths)
 
 
 def top_sentences(sentences: list[Sentence], k: int) -> list[Sentence]:
-    """The k best sentences, returned in the order they were spoken."""
     if len(sentences) <= k:
         return list(sentences)
     scores = textrank(sentences)

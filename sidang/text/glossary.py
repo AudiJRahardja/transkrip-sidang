@@ -1,11 +1,3 @@
-"""Legal vocabulary used in Indonesian hearings.
-
-Used in two places:
-* as hotwords for our CTC beam-search decoder (a small score bonus for legal terms, Phase 12);
-* by the text clean-up step to fix common misspellings (phase 4).
-"""
-
-# Canonical spelling of terms (lower-case key -> correct form)
 TERMS = {
     "majelis hakim": "Majelis Hakim",
     "hakim ketua": "Hakim Ketua",
@@ -51,9 +43,8 @@ TERMS = {
 TERMS.update({"allah": "Allah", "tuhan yang maha esa": "Tuhan Yang Maha Esa"})
 TERMS.update({m: m.capitalize() for m in ["januari", "februari", "maret", "april", "juni", "juli", "agustus",
                                           "september", "oktober", "november", "desember"]})
-TERMS["bulan mei"] = "bulan Mei"   # "mei" alone is too short to fix safely
+TERMS["bulan mei"] = "bulan Mei"
 
-# Frequent misspellings / mishearings -> correct form
 MISSPELLINGS = {
     "penasehat hukum": "Penasihat Hukum",
     "penasehat": "penasihat",

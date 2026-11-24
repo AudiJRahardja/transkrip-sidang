@@ -1,12 +1,3 @@
-"""Manifests: one JSON line per training example.
-
-    {"id": "cv_25361388", "path": "audio/commonvoice/train/cv_25361388.wav", "duration": 3.42,
-     "text": "saya mendengarkan cerita", "speaker": "cv:6ac04...", "dataset": "commonvoice"}
-
-`path` is relative to the data root (the folder that contains `manifests/`), so the same manifests work on
-a laptop, on Kaggle and on Colab: only the data root changes.
-"""
-
 from __future__ import annotations
 
 import json
@@ -18,8 +9,8 @@ from .textnorm import ALLOWED
 
 MIN_DURATION = 1.0
 MAX_DURATION = 20.0
-MAX_CHARS_PER_SECOND = 22.0   # more than this is not real speech (or a wrong transcript)
-MIN_CHARS_PER_SECOND = 2.0    # less: mostly silence or a missing transcript
+MAX_CHARS_PER_SECOND = 22.0
+MIN_CHARS_PER_SECOND = 2.0
 
 
 @dataclass
@@ -52,12 +43,10 @@ def read_manifest(path: str | Path) -> list[Entry]:
 
 
 def data_root_of(manifest_path: str | Path) -> Path:
-    """data/manifests/train_x.jsonl -> data/"""
     return Path(manifest_path).resolve().parent.parent
 
 
 def reject_reason(e: Entry, min_s: float = MIN_DURATION, max_s: float = MAX_DURATION) -> str | None:
-    """Why an entry should not be used for training (None = keep it)."""
     if not e.text or any(c not in ALLOWED for c in e.text):
         return "invalid_chars"
     if e.duration < min_s:
@@ -85,7 +74,6 @@ def filter_entries(entries: Iterable[Entry], min_s: float = MIN_DURATION, max_s:
 
 
 def remove_text_overlap(train: list[Entry], held_out_texts: set[str]) -> tuple[list[Entry], int]:
-    """Drop training examples whose sentence also appears in a dev/test set (no test leakage)."""
     kept = [e for e in train if e.text not in held_out_texts]
     return kept, len(train) - len(kept)
 

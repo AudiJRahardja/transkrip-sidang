@@ -47,7 +47,6 @@ def test_live_session_end_to_end(client):
     speakers = {s["label"]: s for s in client.get(f"/api/sessions/{sid}/speakers").json()}
     assert speakers[utts[0]["speaker"]]["suggested_role"] == "Hakim Ketua"
 
-    # clerk confirms a role and fixes a line
     label = utts[2]["speaker"]
     assert client.put(f"/api/sessions/{sid}/speakers/{label}", json={"role": "Terdakwa"}).status_code == 200
     assert client.patch(f"/api/utterances/{utts[2]['id']}", json={"text": "Sehat, Yang Mulia."}).status_code == 200

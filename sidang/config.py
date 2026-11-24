@@ -1,11 +1,3 @@
-"""Settings loader.
-
-Order (later wins):
-1. config/default.toml
-2. config/local.toml (optional, git-ignored)
-3. environment variables  SIDANG_<SECTION>__<KEY>=value
-"""
-
 from __future__ import annotations
 
 import copy
@@ -21,12 +13,10 @@ ENV_PREFIX = "SIDANG_"
 
 
 class Section(dict):
-    """A dict that also allows attribute access: settings.asr.checkpoint."""
-
     def __getattr__(self, name: str) -> Any:
         try:
             return self[name]
-        except KeyError as exc:  # pragma: no cover - clearer error message
+        except KeyError as exc:
             raise AttributeError(name) from exc
 
 
@@ -39,7 +29,6 @@ class Settings(dict):
 
 
 def _cast(value: str, like: Any) -> Any:
-    """Convert an env-var string to the type of the default value."""
     if isinstance(like, bool):
         return value.strip().lower() in {"1", "true", "yes", "on"}
     if isinstance(like, int):

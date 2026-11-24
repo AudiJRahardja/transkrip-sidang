@@ -1,8 +1,3 @@
-"""Where audio comes from: files, the local microphone, or raw bytes from a browser.
-
-Everything is converted to 16 kHz mono float32 in [-1, 1], the format our speech model is trained on.
-"""
-
 from __future__ import annotations
 
 import shutil
@@ -15,7 +10,6 @@ import numpy as np
 
 
 def pcm16_to_float32(data: bytes) -> np.ndarray:
-    """Browser/WebSocket frames arrive as little-endian 16-bit PCM."""
     return np.frombuffer(data, dtype="<i2").astype(np.float32) / 32768.0
 
 
@@ -25,8 +19,6 @@ def float32_to_pcm16(audio: np.ndarray) -> bytes:
 
 
 def load_audio(path: str | Path, sample_rate: int = 16000) -> np.ndarray:
-    """Decode any audio/video file to mono float32 using ffmpeg (or soundfile for WAV/MP3/FLAC/OGG when
-    ffmpeg is not installed)."""
     if shutil.which("ffmpeg") is None:
         try:
             from ..data.audio_io import read_audio
@@ -48,9 +40,6 @@ def iter_chunks(audio: np.ndarray, sample_rate: int = 16000, chunk_ms: int = 500
 
 
 class FileSource:
-    """Plays a file chunk by chunk. With realtime=True it waits between chunks,
-    so a recording behaves like a live microphone (useful for testing latency)."""
-
     def __init__(self, path: str | Path, sample_rate: int = 16000, chunk_ms: int = 500, realtime: bool = False):
         self.audio = load_audio(path, sample_rate)
         self.sample_rate = sample_rate
@@ -67,11 +56,9 @@ class FileSource:
 
 
 class MicSource:
-    """Live microphone via the optional `sounddevice` package."""
-
     def __init__(self, sample_rate: int = 16000, chunk_ms: int = 500, device: int | str | None = None):
         try:
-            import sounddevice as sd  # noqa: F401
+            import sounddevice as sd
         except ImportError as exc:
             raise RuntimeError("Install `sounddevice` to use the microphone: pip install sounddevice") from exc
         self.sample_rate = sample_rate
@@ -85,7 +72,7 @@ class MicSource:
 
         q: queue.Queue = queue.Queue()
 
-        def callback(indata, frames, t, status):  # runs on the audio thread
+        def callback(indata, frames, t, status):
             q.put(indata[:, 0].copy())
 
         with sd.InputStream(samplerate=self.sample_rate, channels=1, dtype="float32",

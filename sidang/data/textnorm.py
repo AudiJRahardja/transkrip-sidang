@@ -1,21 +1,3 @@
-"""Normalize text for training the speech model and the language model.
-
-The acoustic model writes what it hears, so the training text must look like speech:
-
-    "Pasal 340 KUHP, ayat (1)."  ->  "pasal tiga ratus empat puluh kuhp ayat satu"
-
-Rules (the same function is used for ASR transcripts, LM text and evaluation references):
-* Unicode accents removed (é -> e), everything lower case
-* numbers written as Indonesian words: 2.500 -> "dua ribu lima ratus", 3,5 -> "tiga koma lima",
-  ke-2 -> "kedua", 50% -> "lima puluh persen"
-* only the characters a-z, space, apostrophe and hyphen are kept; hyphen and apostrophe only between
-  letters (anak-anak, jum'at)
-* sentences that still contain other letters (e.g. non-Latin script) are rejected (returns None)
-
-Old Indonesian spelling (Van Ophuijsen / Soewandi, before 1972: "djalan", "oemoer", "jang") can be
-converted to modern EYD spelling first; LibriVox-Indonesia needs this.
-"""
-
 from __future__ import annotations
 
 import re
@@ -53,7 +35,6 @@ def _below_thousand(n: int) -> list[str]:
 
 
 def number_to_words(n: int) -> str:
-    """Indonesian cardinal number: 1999 -> "seribu sembilan ratus sembilan puluh sembilan"."""
     if n < 0:
         return "minus " + number_to_words(-n)
     if n == 0:
@@ -75,24 +56,20 @@ def _number_words(n: int) -> list[str]:
 
 
 def digits_to_words(digits: str) -> str:
-    """Read digit by digit (phone numbers, leading zeros): "021" -> "nol dua satu"."""
     return " ".join(_ONES[int(d)] for d in digits)
 
 
-# ---------------------------------------------------------------------------------------------- old spelling
 _OLD_SPELLING = [("tj", "\x01"), ("dj", "\x02"), ("ch", "kh"), ("j", "y"), ("oe", "u"),
                  ("\x01", "c"), ("\x02", "j")]
 
 
 def modernize_spelling(text: str) -> str:
-    """Pre-1972 spelling -> EYD: tj->c, dj->j, j->y, nj->ny, sj->sy, ch->kh, oe->u."""
     text = text.lower()
     for old, new in _OLD_SPELLING:
         text = text.replace(old, new)
     return text
 
 
-# ---------------------------------------------------------------------------------------------- numbers in text
 _ORDINAL = re.compile(r"\bke-?(\d+)(?!\d)")
 _RUPIAH = re.compile(r"\brp\.?\s*(\d[\d.]*(?:,\d+)?)")
 _PERCENT = re.compile(r"(\d[\d.,]*)\s*%")
@@ -118,7 +95,6 @@ def expand_numbers(text: str) -> str:
     return _NUMBER.sub(lambda m: f" {_int_words(m.group(0))} ", text)
 
 
-# ---------------------------------------------------------------------------------------------- main entry
 _SYMBOLS = {"&": " dan ", "+": " tambah ", "=": " sama dengan ", "@": " at "}
 _JOINER = re.compile(r"(?<![a-z])['-]+|['-]+(?![a-z])")
 _SPACE = re.compile(r"\s+")
@@ -130,18 +106,16 @@ def strip_accents(text: str) -> str:
 
 
 def normalize_training_text(text: str, old_spelling: bool = False) -> str | None:
-    """Speech-like lower-case text, or None when the sentence cannot be used."""
     text = strip_accents(text)
-    text = text.replace("’", "'").replace("‘", "'").replace("`", "'").replace("–", "-").replace("—", " ")
+    text = text.replace("\u2019", "'").replace("\u2018", "'").replace("`", "'").replace("\u2013", "-").replace("\u2014", " ")
     text = text.lower()
     if old_spelling:
         text = modernize_spelling(text)
     for sym, word in _SYMBOLS.items():
         text = text.replace(sym, word)
     text = expand_numbers(text)
-    # punctuation becomes a space; keep apostrophe and hyphen for now
     text = "".join(c if (c.isalpha() or c in " '-") else " " for c in text)
-    text = _JOINER.sub(" ", text)          # hyphen/apostrophe only between letters
+    text = _JOINER.sub(" ", text)
     text = _SPACE.sub(" ", text).strip()
     if not text or any(c not in ALLOWED for c in text):
         return None

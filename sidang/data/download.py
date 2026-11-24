@@ -1,13 +1,3 @@
-"""Download the public speech datasets (raw audio + text only; no model is downloaded).
-
-    python -m sidang.data.download --dataset commonvoice fleurs librivox
-
-Files go to data/raw/<dataset>/. Downloads resume if interrupted. Licences: see docs/DATA.md.
-
-Common Voice is officially distributed through the Mozilla Data Collective. The URLs below use a public
-mirror of Common Voice 17.0 (CC0) on Hugging Face; replace them if the course requires the official copy.
-"""
-
 from __future__ import annotations
 
 import argparse

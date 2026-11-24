@@ -9,7 +9,6 @@ from sidang.data.textnorm import modernize_spelling, normalize_training_text, nu
 from sidang.eval.risalah import parse_risalah
 
 
-# ------------------------------------------------------------------------------------------- text
 @pytest.mark.parametrize("n, words", [
     (0, "nol"), (11, "sebelas"), (19, "sembilan belas"), (100, "seratus"), (110, "seratus sepuluh"),
     (340, "tiga ratus empat puluh"), (1000, "seribu"), (1999, "seribu sembilan ratus sembilan puluh sembilan"),
@@ -24,7 +23,7 @@ def test_number_to_words(n, words):
     ("Rp2.500.000", "dua juta lima ratus ribu rupiah"),
     ("Naik 3,5%!", "naik tiga koma lima persen"),
     ("anak-anak pada hari Jum'at ke-2", "anak-anak pada hari jum'at kedua"),
-    ("Café — naïve \"kutip\" -ok-", "cafe naive kutip ok"),
+    ("Caf\u00e9 \u2014 na\u00efve \"kutip\" -ok-", "cafe naive kutip ok"),
     ("nomor 021", "nomor nol dua satu"),
 ])
 def test_normalize_training_text(raw, norm):
@@ -41,14 +40,13 @@ def test_old_spelling():
     assert normalize_training_text("Njonja itoe", old_spelling=True) == "nyonya itu"
 
 
-# ------------------------------------------------------------------------------------------- manifests
 def test_manifest_roundtrip_and_filters(tmp_path):
     entries = [
         Entry("a", "audio/a.wav", 3.0, "saya hadir", "s1", "x"),
-        Entry("b", "audio/b.wav", 0.5, "ya", "s1", "x"),                   # too short
-        Entry("c", "audio/c.wav", 25.0, "panjang " * 20, "s2", "x"),       # too long
-        Entry("d", "audio/d.wav", 2.0, "a" * 100, "s2", "x"),              # too fast for the audio
-        Entry("e", "audio/e.wav", 3.0, "Saya!", "s3", "x"),                # not normalized
+        Entry("b", "audio/b.wav", 0.5, "ya", "s1", "x"),
+        Entry("c", "audio/c.wav", 25.0, "panjang " * 20, "s2", "x"),
+        Entry("d", "audio/d.wav", 2.0, "a" * 100, "s2", "x"),
+        Entry("e", "audio/e.wav", 3.0, "Saya!", "s3", "x"),
     ]
     path = tmp_path / "manifests" / "train_x.jsonl"
     write_manifest(path, entries)
@@ -85,7 +83,6 @@ def test_prepare_folder_dataset(tmp_path):
     main(["--dataset", "folder:kelas", "--data-root", str(tmp_path), "--workers", "1"])
 
     train = read_manifest(tmp_path / "manifests" / "train_kelas.jsonl")
-    # "kalimat uji" is also in the test set, so it is removed from training (no leakage)
     assert [(e.text, e.speaker) for e in train] == [("sidang dibuka", "A"), ("ada dua saksi", "B")]
     wav = tmp_path / train[0].path
     data, sr = sf.read(str(wav))
@@ -95,9 +92,7 @@ def test_prepare_folder_dataset(tmp_path):
     assert stats["train_kelas"]["utterances"] == 2 and stats["test_kelas"]["utterances"] == 1
 
 
-# ------------------------------------------------------------------------------------------- alignment
 def _posteriors(frames_per_token: list[tuple[int, int]], vocab: int = 5, sharp: float = 8.0) -> np.ndarray:
-    """Synthetic log-probs: each (token, n_frames) is spoken for n frames (token 0 = blank)."""
     rows = []
     for tok, n in frames_per_token:
         for _ in range(n):
@@ -108,7 +103,6 @@ def _posteriors(frames_per_token: list[tuple[int, int]], vocab: int = 5, sharp: 
 
 
 def test_forced_align_finds_token_positions():
-    # blank x3, token1 x2, blank x2, token2 x3, token2 again after blank, blank x2
     lp = _posteriors([(0, 3), (1, 2), (0, 2), (2, 3), (0, 1), (2, 2), (0, 2)])
     spans, score = ctc_forced_align(lp, [1, 2, 2])
     assert [(s.token, s.start, s.end) for s in spans] == [(1, 3, 4), (2, 7, 9), (2, 11, 12)]
@@ -128,7 +122,6 @@ def test_forced_align_rejects_too_short_audio():
 
 
 def test_word_times_and_segments():
-    # chars: 1='a', 2='b', 3=' '
     lp = _posteriors([(0, 2), (1, 2), (2, 2), (3, 3), (2, 2), (0, 30), (3, 1), (1, 3), (0, 2)])
     targets = [1, 2, 3, 2, 3, 1]
     spans, _ = ctc_forced_align(lp, targets)

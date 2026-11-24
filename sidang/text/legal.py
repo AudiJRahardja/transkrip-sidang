@@ -1,8 +1,3 @@
-"""Find legal references in (normalized) text: articles, laws, money, case numbers, dates.
-
-Used by the summary (list of everything cited) and by evaluation (legal-entity recall).
-"""
-
 from __future__ import annotations
 
 import re

@@ -1,11 +1,3 @@
-"""A short FICTIONAL hearing used by tests and the demo.
-
-Names, case and events are invented. Text is written the way a speech model outputs it
-(lower case, numbers as words) so the clean-up step has real work to do.
-Speaker letters match the synthetic voices in sidang/audio/synth.py.
-"""
-
-# (voice, true role, spoken text)
 MOCK_HEARING: list[tuple[str, str, str]] = [
     ("A", "Hakim Ketua", "sidang perkara pidana nomor seratus dua puluh tiga atas nama terdakwa Andi Pratama "
                          "dibuka dan dinyatakan terbuka untuk umum."),

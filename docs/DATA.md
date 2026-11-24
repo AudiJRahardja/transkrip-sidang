@@ -15,7 +15,7 @@ no model, checkpoint or embedding is downloaded from anywhere.
 | TITML-IDN (Lestari et al., 2006) | planned: train, speaker model | research use only, on request | NII Japan | 20 |
 | MK hearings (audio + Risalah Sidang) | planned: legal-domain train (after alignment) + **test**, speakers, roles, LM | public records, cite mkri.id | mkri.id | many |
 | Moot court recordings | planned: criminal-trial test set | **signed consent** of every participant | own recordings | group + volunteers |
-| Court decisions, Wikipedia id | planned: LM and punctuation text | public | putusan3.mahkamahagung.go.id, dumps.wikimedia.org | — |
+| Court decisions, Wikipedia id | planned: LM and punctuation text | public | putusan3.mahkamahagung.go.id, dumps.wikimedia.org | - |
 
 Notes:
 - **LibriVox-Indonesia is in pre-1972 spelling** ("djam poekoel doea"). The prep script detects such books
@@ -73,13 +73,13 @@ transcript next to each file, then `python -m sidang.data.prepare --dataset fold
 | `train_commonvoice` | 4,969 | 7.68 | 4 | invalid_text 1 |
 | `train_commonvoice-dev` | 2,738 | 3.14 | 31 | too_slow 2 |
 | `train_commonvoice-other` | 11,776 | 12.35 | 289 | too_fast 6, too_slow 15 |
-| `train_fleurs` | 2,428 | 8.11 | — | invalid_text 1, too_long 150 |
+| `train_fleurs` | 2,428 | 8.11 | - | invalid_text 1, too_long 150 |
 | `train_librivox` | 5,569 | 6.25 | 9 | too_fast 53, too_long 1 |
 | `train_yodas` (round 2) | 98,166 | 173.4 | 2,963 videos | scored 227,084 segments (362 h) from shards 0–39; kept CER ≤ 0.35; 12 dropped for dev/test text |
-| `dev_commonvoice` | 601 | 0.71 | 31 | — |
-| `dev_fleurs` | 341 | 1.10 | — | too_long 9 |
+| `dev_commonvoice` | 601 | 0.71 | 31 | - |
+| `dev_fleurs` | 341 | 1.10 | - | too_long 9 |
 | `test_commonvoice` | 3,629 | 4.14 | 332 | too_slow 12 |
-| `test_fleurs` | 640 | 2.07 | — | invalid_text 2, too_long 45 |
+| `test_fleurs` | 640 | 2.07 | - | invalid_text 2, too_long 45 |
 | `test_librivox` | 594 | 0.67 | 9 | too_fast 9 |
 
 Totals: **train 37.5 h** (round 1), **211 h with YODAS** (round 2), **dev 1.8 h**, **test 6.9 h**. FLEURS publishes no speaker ids. Common Voice dev was reduced to 600 sentences (see section 1); its other clips are `train_commonvoice-dev`.

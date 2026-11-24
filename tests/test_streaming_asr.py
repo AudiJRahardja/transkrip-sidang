@@ -13,10 +13,10 @@ def w(s, e, t):
 def test_local_agreement_commits_only_agreed_prefix():
     hb = HypothesisBuffer()
     hb.insert([w(0, .5, "Sidang"), w(.5, 1, "dibu")])
-    assert hb.flush() == []                                   # nothing to compare with yet
+    assert hb.flush() == []
     hb.insert([w(0, .5, "Sidang"), w(.5, 1, "dibuka"), w(1, 1.4, "dan")])
     committed = hb.flush()
-    assert [x.text for x in committed] == ["Sidang"]           # "dibu" != "dibuka"
+    assert [x.text for x in committed] == ["Sidang"]
     hb.insert([w(.5, 1, "dibuka"), w(1, 1.4, "dan"), w(1.4, 2, "terbuka")])
     assert [x.text for x in hb.flush()] == ["dibuka", "dan"]
 
@@ -27,7 +27,6 @@ def test_repeated_words_after_commit_are_dropped():
     hb.flush()
     hb.insert([w(0, .5, "Yang"), w(.5, 1, "Mulia")])
     hb.flush()
-    # model repeats "Mulia" with a slightly shifted time
     hb.insert([w(.8, 1.05, "Mulia"), w(1.2, 1.6, "izin")])
     assert [x.text for x in hb.new] == ["izin"]
 
@@ -51,11 +50,10 @@ def test_streaming_transcriber_reconstructs_sentence():
         st.insert_audio(audio[i:i + SR // 2])
         new, tentative = st.process()
         committed_over_time += new
-    # committed words never contain the garbled partial guesses
     assert all(x.text in sentence.split() for x in committed_over_time)
     final = st.finish()
     assert words_to_text(final) == sentence
-    assert st.offset > 0  # buffer was trimmed during the long sentence
+    assert st.offset > 0
 
 
 def test_history_used_as_prompt():

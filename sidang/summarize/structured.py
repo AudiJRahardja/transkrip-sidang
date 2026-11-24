@@ -1,6 +1,3 @@
-"""Rule-based structured summary of a hearing: agenda, parties, key points per role,
-decisions, next hearing date and every legal reference, each linked to its source lines."""
-
 from __future__ import annotations
 
 import re
@@ -49,7 +46,6 @@ def structured_summary(utterances: list[Utterance], per_role: int = 3) -> Summar
     s = Summary(engine="structured")
     sentences = split_sentences(utterances)
 
-    # agenda in order of first mention
     seen: dict[str, float] = {}
     for sent in sentences:
         for name, rx in _AGENDA_RE:
@@ -57,7 +53,6 @@ def structured_summary(utterances: list[Utterance], per_role: int = 3) -> Summar
                 seen[name] = sent.start
     s.agenda = sorted(seen, key=seen.get)
 
-    # parties
     parties: dict[str, list[str]] = defaultdict(list)
     for u in utterances:
         role = u.role or "Belum ditentukan"
@@ -66,7 +61,6 @@ def structured_summary(utterances: list[Utterance], per_role: int = 3) -> Summar
             parties[role].append(label)
     s.parties = dict(parties)
 
-    # decisions & next hearing
     for sent in sentences:
         if any(rx.search(sent.text) for rx in _DECISION_RE):
             s.decisions.append(_point(sent))
@@ -77,7 +71,6 @@ def structured_summary(utterances: list[Utterance], per_role: int = 3) -> Summar
                 s.next_hearing = Point(max(when, key=len), [sent.utt_id], sent.start, sent.speaker)
                 break
 
-    # key points per role (best sentences of each role, judges' procedural lines excluded)
     by_role: dict[str, list] = defaultdict(list)
     procedural = re.compile(r"^(baik|silakan|terima kasih)\b|terbuka untuk umum|dinyatakan ditutup", re.IGNORECASE)
     for sent in sentences:
@@ -85,7 +78,6 @@ def structured_summary(utterances: list[Utterance], per_role: int = 3) -> Summar
             by_role[speaker_name(sent)].append(sent)
     s.key_points = {role: [_point(x) for x in top_sentences(sents, per_role)] for role, sents in by_role.items()}
 
-    # legal references with their source lines
     refs: dict[str, dict[str, list[int]]] = defaultdict(dict)
     for u in utterances:
         for kind, items in extract_legal_refs(u.text).items():

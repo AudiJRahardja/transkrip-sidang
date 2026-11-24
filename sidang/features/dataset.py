@@ -1,10 +1,3 @@
-"""Dataset, duration-bucketed batch sampler and collate function for CTC training.
-
-Batches are built by total audio seconds instead of a fixed number of utterances: utterances are sorted by
-duration, grouped so that (longest utterance x batch size) stays under `max_batch_seconds`, and the batch
-order is shuffled every epoch. This keeps padding small and GPU memory use stable.
-"""
-
 from __future__ import annotations
 
 import random
@@ -20,7 +13,6 @@ from .tokenizer import CharTokenizer
 
 def load_manifests(paths: list[str | Path], max_duration: float | None = None,
                    limit: int | None = None, seed: int = 0) -> tuple[list[Entry], list[Path]]:
-    """Read several manifests; returns entries and the data root of each entry."""
     entries, roots = [], []
     for p in paths:
         root = data_root_of(p)
@@ -69,8 +61,6 @@ def collate(batch):
 
 
 class DurationBatchSampler(Sampler):
-    """Yields lists of indices whose padded size (max duration x count) is under max_batch_seconds."""
-
     def __init__(self, durations: list[float], max_batch_seconds: float, shuffle: bool = True, seed: int = 0,
                  max_batch_size: int = 256):
         self.durations = durations
@@ -84,7 +74,6 @@ class DurationBatchSampler(Sampler):
     def _make_batches(self) -> list[list[int]]:
         order = sorted(range(len(self.durations)), key=lambda i: self.durations[i])
         if self.shuffle:
-            # small random jitter so batches differ a little between epochs
             rng = random.Random(self.seed + self.epoch)
             order = sorted(order, key=lambda i: self.durations[i] * (1 + 0.1 * rng.random()))
         batches, cur, longest = [], [], 0.0

@@ -54,10 +54,10 @@ python scripts/evaluate.py --ref data/mk/ --hyp exports/ --csv reports/run_A.csv
 |---|---|---|
 | `wer` | word error rate after our clean-up (reference also cleaned) | set after the first baseline |
 | `wer_raw_model` | word error rate of the raw model output | for comparison |
-| `cer` | character error rate | — |
+| `cer` | character error rate | - |
 | `legal_recall` | share of Pasal / UU / Rp / dates / case numbers recognized exactly | report; improve with LM |
 | `der` (+ miss, false alarm, confusion) | speaker labelling error | better than the spectral baseline |
-| `rouge_l_f1` | summary overlap with a human summary (`--summary-ref`) | — (use human rating) |
+| `rouge_l_f1` | summary overlap with a human summary (`--summary-ref`) | none (use human rating) |
 
 Notes:
 - A risalah is lightly edited (fillers removed, sentences cleaned), so WER against it is a slightly

@@ -1,10 +1,3 @@
-"""Waveform augmentation for training (runs in the data-loader workers, on CPU).
-
-* speed perturbation 0.9 / 1.0 / 1.1 (Ko et al., 2015): resample, so tempo and pitch both change
-* background-noise mixing at a random SNR, from our own room-noise recordings or silent parts of MK audio
-* random gain
-"""
-
 from __future__ import annotations
 
 import random
@@ -21,7 +14,6 @@ def speed_perturb(wave: np.ndarray, factor: float, sample_rate: int = SAMPLE_RAT
     import torch
     import torchaudio.functional as AF
 
-    # play the audio `factor` times faster: treat it as sampled at sr*factor and resample to sr
     src = int(round(sample_rate * factor / 100)) * 100
     x = torch.from_numpy(np.ascontiguousarray(wave, dtype=np.float32))
     return AF.resample(x, src, sample_rate).numpy()

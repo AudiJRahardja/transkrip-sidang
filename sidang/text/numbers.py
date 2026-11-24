@@ -1,5 +1,3 @@
-"""Read Indonesian number words: "tiga ratus empat puluh" -> 340, "dua ribu dua puluh lima" -> 2025."""
-
 from __future__ import annotations
 
 import re
@@ -21,8 +19,6 @@ def is_number_token(tok: str) -> bool:
 
 
 def parse_number(tokens: list[str], i: int = 0) -> tuple[int, int] | None:
-    """Parse a number starting at tokens[i] (lower-case, no punctuation).
-    Returns (value, index after the number) or None."""
     if i >= len(tokens):
         return None
     if _DIGIT_TOKEN.match(tokens[i]):
@@ -31,13 +27,13 @@ def parse_number(tokens: list[str], i: int = 0) -> tuple[int, int] | None:
     total = 0
     current = 0
     last_digit = 0
-    prev = None   # "digit" | "mult" | None
+    prev = None
     j = i
     while j < len(tokens):
         tok = tokens[j]
         if tok in DIGITS:
             if prev == "digit":
-                break             # "satu dua" is counting, not one number
+                break
             last_digit = DIGITS[tok]
             current += last_digit
             prev = "digit"

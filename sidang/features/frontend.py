@@ -1,10 +1,3 @@
-"""Acoustic features computed inside the model (so training and inference always match).
-
-* LogMel: 80-dim log-mel filterbank, 25 ms window, 10 ms hop, per-utterance mean/variance normalization.
-  Uses `torchaudio.transforms.MelSpectrogram` as a signal-processing function (no learned weights).
-* SpecAugment (Park et al., 2019): random frequency and time masks on the features, training only.
-"""
-
 from __future__ import annotations
 
 import torch
@@ -12,13 +5,11 @@ import torchaudio
 from torch import nn
 
 SAMPLE_RATE = 16000
-HOP = 160          # 10 ms
-WIN = 400          # 25 ms
+HOP = 160
+WIN = 400
 
 
 def frames_for(num_samples: torch.Tensor | int) -> torch.Tensor | int:
-    """Number of feature frames for a waveform length. No centre padding: every frame only uses real samples,
-    so an utterance gives exactly the same features alone or padded inside a batch."""
     if isinstance(num_samples, torch.Tensor):
         return ((num_samples - WIN) // HOP + 1).clamp_min(0)
     return max(0, (num_samples - WIN) // HOP + 1)
@@ -34,11 +25,10 @@ class LogMel(nn.Module):
 
     @torch.no_grad()
     def forward(self, wave: torch.Tensor, lengths: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """wave [B, N] float, lengths [B] samples -> features [B, T, n_mels], frame lengths [B]."""
         if wave.shape[1] < WIN:
             wave = torch.nn.functional.pad(wave, (0, WIN - wave.shape[1]))
         with torch.autocast(device_type=wave.device.type, enabled=False):
-            feats = self.mel(wave.float()).clamp_min(1e-10).log().transpose(1, 2)   # [B, T, F]
+            feats = self.mel(wave.float()).clamp_min(1e-10).log().transpose(1, 2)
         flen = torch.clamp(frames_for(lengths), max=feats.shape[1])
         mask = (torch.arange(feats.shape[1], device=feats.device)[None, :] < flen[:, None]).unsqueeze(-1)
         n = flen.clamp_min(1).view(-1, 1, 1).to(feats.dtype)
@@ -64,7 +54,6 @@ class SpecAugment(nn.Module):
 
         def band_mask(size: int, n_masks: int, max_width: torch.Tensor, limit: torch.Tensor,
                       active: torch.Tensor) -> torch.Tensor:
-            """[B, size] True where masked; `n_masks` bands per row, only `active` [B, n] ones apply."""
             width = (torch.rand(B, n_masks, device=dev) * (max_width[:, None] + 1)).floor()
             start = (torch.rand(B, n_masks, device=dev) * (limit[:, None] - width).clamp_min(1)).floor()
             pos = torch.arange(size, device=dev)[None, None, :]

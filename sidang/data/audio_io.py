@@ -1,5 +1,3 @@
-"""Decode any audio file once, convert to 16 kHz mono 16-bit WAV, so training never decodes MP3."""
-
 from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor
@@ -11,7 +9,6 @@ SAMPLE_RATE = 16000
 
 
 def read_audio(path: str | Path, sample_rate: int = SAMPLE_RATE) -> np.ndarray:
-    """float32 mono in [-1, 1] at `sample_rate`. Needs soundfile (+ torchaudio when resampling)."""
     import soundfile as sf
 
     audio, sr = sf.read(str(path), dtype="float32", always_2d=True)
@@ -57,12 +54,11 @@ def _convert_one(job: tuple[str, str]) -> tuple[str, float | None, str | None]:
             audio = audio / peak
         write_wav(dst, audio)
         return dst, len(audio) / SAMPLE_RATE, None
-    except Exception as exc:  # broken files are skipped and reported, not fatal
+    except Exception as exc:
         return dst, None, f"{type(exc).__name__}: {exc}"
 
 
 def convert_many(jobs: list[tuple[str, str]], workers: int = 4, progress: bool = True) -> dict[str, float]:
-    """Convert (src, dst) pairs in parallel. Returns {dst: duration} for the files that worked."""
     durations: dict[str, float] = {}
     errors = 0
     if workers <= 1:

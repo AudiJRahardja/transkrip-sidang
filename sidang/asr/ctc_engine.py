@@ -1,14 +1,3 @@
-"""Speech-to-text with our own Conformer-CTC acoustic model.
-
-Implements the `ASREngine` interface used by the live pipeline:
-
-    engine = CTCEngine.from_checkpoint("checkpoints/asr/best.pt")
-    words = engine.transcribe(audio_16k_float32, offset=12.0)     # -> [Word(start, end, text, prob)]
-
-Decoding: greedy (Phase 11). The prefix beam search with our n-gram LM and hotwords plugs in here in
-Phase 12 (`settings.asr.decoder = "beam"`).
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -28,7 +17,6 @@ def pick_device(device: str = "auto") -> str:
 
 
 def load_checkpoint(path: str | Path, device: str = "cpu"):
-    """Returns (model in eval mode, tokenizer, checkpoint dict without weights)."""
     import torch
 
     from ..features.tokenizer import CharTokenizer
@@ -69,7 +57,6 @@ class CTCEngine:
         return cls.from_checkpoint(cfg.checkpoint, cfg.device, cfg.decoder)
 
     def log_probs(self, audio: np.ndarray) -> np.ndarray:
-        """[T, V] log-probabilities, one frame per 40 ms."""
         import torch
 
         x = torch.from_numpy(np.ascontiguousarray(audio, dtype=np.float32))[None].to(self.device)
@@ -79,7 +66,7 @@ class CTCEngine:
         return lp[0, : int(olen[0])].float().cpu().numpy()
 
     def transcribe(self, audio: np.ndarray, offset: float = 0.0, prompt: str | None = None) -> list[Word]:
-        if len(audio) < 1600:          # < 0.1 s: nothing to recognize
+        if len(audio) < 1600:
             return []
         lp = self.log_probs(audio)
         return greedy_words(lp, self.tok.vocab, self.tok.space_id, self.frame_s, offset, self.tok.blank_id)

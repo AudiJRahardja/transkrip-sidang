@@ -1,9 +1,3 @@
-"""Character tokenizer for the CTC acoustic model.
-
-Output units: CTC blank (id 0), space, apostrophe, hyphen and a–z: 30 units. The text must already be
-normalized with `sidang.data.textnorm.normalize_training_text`.
-"""
-
 from __future__ import annotations
 
 BLANK = "<b>"
@@ -28,7 +22,6 @@ class CharTokenizer:
             raise ValueError(f"character {exc} is not in the vocabulary; normalize the text first") from None
 
     def decode(self, ids) -> str:
-        """Plain mapping of ids to characters (blanks are skipped, repeats are NOT collapsed)."""
         return "".join(self.vocab[i] for i in ids if i != self.blank_id)
 
     def id_to_char(self) -> dict[int, str]:

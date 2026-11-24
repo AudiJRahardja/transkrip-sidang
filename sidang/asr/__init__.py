@@ -4,11 +4,6 @@ from .streaming import HypothesisBuffer, StreamingTranscriber
 
 
 def make_engine(settings, script=None) -> ASREngine:
-    """Build the engine named in settings.asr.engine.
-
-    * "ctc":  our own Conformer-CTC acoustic model + decoder (trained by the group, see train/asr.py)
-    * "fake": scripted engine for tests and the demo
-    """
     cfg = settings.asr
     if cfg.engine == "fake":
         return ScriptedEngine(script or [], sample_rate=settings.audio.sample_rate)

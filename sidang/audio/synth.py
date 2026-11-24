@@ -1,14 +1,7 @@
-"""Synthetic test audio: voice-like harmonic tones separated by silence.
-
-Different base pitches act as different "speakers". Used by tests and the demo,
-so nothing has to be downloaded and no real court audio is stored in the repo.
-"""
-
 from __future__ import annotations
 
 import numpy as np
 
-# base pitch (Hz) and timbre (harmonic weights) per fake speaker
 VOICES = {
     "A": (110.0, [1.0, 0.6, 0.3, 0.15]),
     "B": (180.0, [1.0, 0.2, 0.5, 0.05]),
@@ -22,10 +15,10 @@ def voice(duration: float, speaker: str = "A", sample_rate: int = 16000, seed: i
     f0, weights = VOICES[speaker]
     rng = np.random.default_rng(seed)
     t = np.arange(int(duration * sample_rate)) / sample_rate
-    vibrato = 1 + 0.01 * np.sin(2 * np.pi * 5 * t)        # small natural pitch wobble
+    vibrato = 1 + 0.01 * np.sin(2 * np.pi * 5 * t)
     phase = 2 * np.pi * f0 * np.cumsum(vibrato) / sample_rate
     sig = sum(w * np.sin((k + 1) * phase) for k, w in enumerate(weights))
-    envelope = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 3 * t))  # syllable-like loudness changes
+    envelope = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 3 * t))
     sig = sig * envelope / sum(weights)
     sig += rng.normal(0, 0.003, len(t))
     return (0.3 * sig).astype(np.float32)
@@ -38,7 +31,6 @@ def silence(duration: float, sample_rate: int = 16000, seed: int = 1) -> np.ndar
 
 def conversation(turns: list[tuple[str, float]], gap: float = 1.2, sample_rate: int = 16000,
                  lead: float = 0.5) -> tuple[np.ndarray, list[tuple[float, float, str]]]:
-    """turns = [(speaker, seconds), ...]. Returns audio and the true (start, end, speaker) list."""
     parts = [silence(lead, sample_rate)]
     truth = []
     t = lead

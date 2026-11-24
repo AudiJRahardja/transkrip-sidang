@@ -1,6 +1,3 @@
-# Tiny model for CPU smoke tests and development (not for real use).
-#   python train/asr.py --config config/models/asr_tiny.toml --max-steps 20 --device cpu
-
 [model]
 d_model = 32
 n_layers = 2

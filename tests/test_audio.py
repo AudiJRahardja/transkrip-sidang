@@ -16,7 +16,7 @@ def test_pcm_roundtrip():
 
 def test_energy_vad_separates_voice_and_silence():
     vad = EnergyVAD()
-    for _ in range(4):  # learn room noise first
+    for _ in range(4):
         vad.is_speech(silence(0.5))
     assert vad.is_speech(voice(0.5)) > 0.8
     assert vad.is_speech(silence(0.5, seed=9)) < 0.2

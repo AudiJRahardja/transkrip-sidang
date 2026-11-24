@@ -1,16 +1,3 @@
-"""Parse a Mahkamah Konstitusi "Risalah Sidang" into reference turns.
-
-MK publishes a verbatim transcript for each hearing (PDF on mkri.id) with this pattern:
-
-    1. KETUA: SUHARTOYO [00:44]
-         Kita buka persidangan. ...
-    2. KUASA HUKUM PEMOHON: VIKTOR SANTOSO TANDIASA [01:12]
-         Terima kasih, Yang Mulia. ...
-
-Convert the PDF to text first:   pdftotext -layout risalah.pdf risalah.txt
-Then:                            turns = parse_risalah(open("risalah.txt").read())
-"""
-
 from __future__ import annotations
 
 import re
@@ -20,12 +7,12 @@ HEADER = re.compile(
     r"^\s*(\d{1,4})\.\s+([A-Z][A-Z .,'/()&-]{1,80}?)\s*:\s*([A-Z][A-Za-z .,'’`()-]{0,80}?)?\s*"
     r"\[(\d{1,2}:\d{2}(?::\d{2})?)\]\s*$")
 NOISE = [
-    re.compile(r"^\s*\d{1,3}\s*$"),                                  # page numbers
-    re.compile(r"^\s*[ivx]+\s*$", re.IGNORECASE),                    # roman page numbers
+    re.compile(r"^\s*\d{1,3}\s*$"),
+    re.compile(r"^\s*[ivx]+\s*$", re.IGNORECASE),
     re.compile(r"Risalah persidangan ini adalah bentuk tertulis", re.IGNORECASE),
     re.compile(r"silakan mendengarkan rekaman suara", re.IGNORECASE),
     re.compile(r"Dokumen ditandatangani secara elektronik", re.IGNORECASE),
-    re.compile(r"^\s*\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"),                 # signature timestamp
+    re.compile(r"^\s*\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"),
     re.compile(r"^\s*Mahkamah Konstitusi Republik Indonesia\s*$", re.IGNORECASE),
 ]
 END = re.compile(r"SIDANG DITUTUP PUKUL|KETUK PALU", re.IGNORECASE)
@@ -44,8 +31,8 @@ class RefTurn:
     index: int
     start: float
     end: float | None
-    role_raw: str     # e.g. "KUASA HUKUM PEMOHON"
-    role: str         # mapped to our roles (others -> "Lainnya")
+    role_raw: str
+    role: str
     name: str
     text: str
 
@@ -74,7 +61,7 @@ def parse_risalah(text: str) -> list[RefTurn]:
     def close():
         if cur is not None:
             body = " ".join(" ".join(buf).split())
-            body = re.sub(r"(\w)- (\w)", r"\1-\2", body)  # "Undang- Undang" broken over lines
+            body = re.sub(r"(\w)- (\w)", r"\1-\2", body)
             cur.text = body
             turns.append(cur)
 
@@ -108,7 +95,6 @@ def reference_text(turns: list[RefTurn]) -> str:
 
 
 def reference_speaker_turns(turns: list[RefTurn], last_end: float | None = None) -> list[tuple[float, float, str]]:
-    """(start, end, speaker) for DER. A speaker is role + name."""
     out = []
     for t in turns:
         end = t.end if t.end is not None else (last_end or t.start + 10)

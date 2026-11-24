@@ -1,11 +1,3 @@
-"""Quality metrics.
-
-* WER / CER - word / character error rate of the transcript (lower is better)
-* legal_entity_recall - share of legal references (Pasal, UU, Rp, dates, case numbers) recognized exactly
-* DER - diarization error rate: share of speech time given to the wrong speaker / missed / extra
-* ROUGE-L - overlap between a generated and a human-written summary
-"""
-
 from __future__ import annotations
 
 import itertools
@@ -22,9 +14,8 @@ def normalize_for_wer(text: str) -> list[str]:
 
 
 def edit_ops(ref: list, hyp: list) -> dict:
-    """Levenshtein alignment counts: substitutions, deletions, insertions."""
     n, m = len(ref), len(hyp)
-    d = [[(0, 0, 0, 0)] * (m + 1) for _ in range(n + 1)]   # (cost, S, D, I)
+    d = [[(0, 0, 0, 0)] * (m + 1) for _ in range(n + 1)]
     for i in range(1, n + 1):
         d[i][0] = (i, 0, i, 0)
     for j in range(1, m + 1):
@@ -58,7 +49,6 @@ def cer(reference: str, hypothesis: str) -> float:
 
 
 def legal_entity_recall(reference: str, hypothesis: str) -> dict:
-    """Both texts are normalized first, so "pasal dua" and "Pasal 2" count as the same."""
     ref = extract_legal_refs(normalize_text(reference))
     hyp = extract_legal_refs(normalize_text(hypothesis))
     total = found = 0
@@ -77,7 +67,6 @@ Turn = tuple[float, float, str]
 
 
 def der(reference: list[Turn], hypothesis: list[Turn], step: float = 0.01) -> dict:
-    """Frame-based diarization error rate with the best one-to-one speaker mapping."""
     end = max([e for _, e, _ in reference + hypothesis] + [0.0])
     n = int(end / step) + 1
 
@@ -92,7 +81,6 @@ def der(reference: list[Turn], hypothesis: list[Turn], step: float = 0.01) -> di
     ref_spk = sorted({t[2] for t in reference})
     hyp_spk = sorted({t[2] for t in hypothesis})
 
-    # overlap matrix, then best mapping (exhaustive when small, greedy otherwise)
     overlap = {(r, h): 0 for r in ref_spk for h in hyp_spk}
     for rf, hf in zip(ref_f, hyp_f):
         for r in rf:

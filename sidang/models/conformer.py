@@ -1,24 +1,3 @@
-"""Conformer-CTC acoustic model, written by our group and trained from random weights.
-
-Architecture (Gulati et al., 2020, "Conformer: Convolution-augmented Transformer for Speech Recognition"):
-
-    waveform ─► LogMel (80) ─► SpecAugment (train) ─► Conv2d subsampling (4x, 40 ms per frame)
-             ─► N × ConformerBlock ─► Linear ─► log-softmax over characters (+ CTC blank)
-
-    ConformerBlock(x):
-        x = x + ½ · FeedForward(x)
-        x = x + MultiHeadSelfAttention(x)        rotary position encoding (relative positions)
-        x = x + ConvModule(x)                    pointwise → GLU → depthwise conv → norm → SiLU → pointwise
-        x = x + ½ · FeedForward(x)
-        x = LayerNorm(x)
-
-Position information uses rotary embeddings (Su et al., 2021, RoFormer): attention depends on the relative
-distance between frames, so the model works on utterances longer than those seen in training.
-
-Only PyTorch building blocks (Linear, Conv1d/2d, LayerNorm, scaled_dot_product_attention) are used; the
-architecture, initialization and training are ours.
-"""
-
 from __future__ import annotations
 
 import math
@@ -42,7 +21,6 @@ class ConformerConfig:
     conv_kernel: int = 15
     dropout: float = 0.1
     subsample_channels: int = 144
-    # SpecAugment
     freq_masks: int = 2
     freq_width: int = 27
     time_masks_max: int = 10
@@ -53,7 +31,6 @@ class ConformerConfig:
 
 
 def subsampled_lengths(frames: torch.Tensor) -> torch.Tensor:
-    """Two convolutions with kernel 3, stride 2, no padding."""
     return ((frames - 1) // 2 - 1) // 2
 
 
@@ -68,7 +45,7 @@ class Conv2dSubsampling(nn.Module):
         self.drop = nn.Dropout(dropout)
 
     def forward(self, x: torch.Tensor, lengths: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        x = self.conv(x.unsqueeze(1))                           # [B, C, T', F']
+        x = self.conv(x.unsqueeze(1))
         b, c, t, f = x.shape
         x = self.out(x.transpose(1, 2).reshape(b, t, c * f))
         return self.drop(x), subsampled_lengths(lengths).clamp(min=1, max=t)
@@ -82,8 +59,8 @@ class RotaryEmbedding(nn.Module):
 
     def forward(self, t: int, device, dtype) -> tuple[torch.Tensor, torch.Tensor]:
         pos = torch.arange(t, device=device, dtype=torch.float32)
-        ang = torch.outer(pos, self.inv_freq)                   # [T, D/2]
-        ang = torch.cat([ang, ang], dim=-1)                     # [T, D]
+        ang = torch.outer(pos, self.inv_freq)
+        ang = torch.cat([ang, ang], dim=-1)
         return ang.cos().to(dtype), ang.sin().to(dtype)
 
 
@@ -108,7 +85,7 @@ class MultiHeadSelfAttention(nn.Module):
 
     def forward(self, x: torch.Tensor, attn_mask: torch.Tensor | None) -> torch.Tensor:
         b, t, d = x.shape
-        q, k, v = self.qkv(x).view(b, t, 3, self.h, self.dk).permute(2, 0, 3, 1, 4)   # 3 × [B, H, T, Dk]
+        q, k, v = self.qkv(x).view(b, t, 3, self.h, self.dk).permute(2, 0, 3, 1, 4)
         cos, sin = self.rotary(t, x.device, q.dtype)
         q, k = apply_rotary(q, cos, sin), apply_rotary(k, cos, sin)
         out = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask,
@@ -134,13 +111,12 @@ class ConvModule(nn.Module):
         self.norm = nn.LayerNorm(d_model)
         self.pw1 = nn.Conv1d(d_model, 2 * d_model, 1)
         self.dw = nn.Conv1d(d_model, d_model, kernel, padding=kernel // 2, groups=d_model)
-        # LayerNorm instead of BatchNorm: does not depend on batch statistics or padding (streaming-friendly)
         self.norm2 = nn.LayerNorm(d_model)
         self.pw2 = nn.Conv1d(d_model, d_model, 1)
         self.drop = nn.Dropout(dropout)
 
     def forward(self, x: torch.Tensor, pad_mask: torch.Tensor) -> torch.Tensor:
-        y = self.norm(x).masked_fill(pad_mask[..., None], 0.0).transpose(1, 2)   # [B, D, T]
+        y = self.norm(x).masked_fill(pad_mask[..., None], 0.0).transpose(1, 2)
         y = F.glu(self.pw1(y), dim=1)
         y = self.dw(y.masked_fill(pad_mask[:, None, :], 0.0))
         y = F.silu(self.norm2(y.transpose(1, 2))).transpose(1, 2)
@@ -189,26 +165,19 @@ class ConformerCTC(nn.Module):
             if m.bias is not None:
                 nn.init.zeros_(m.bias)
 
-    #: seconds of audio per output frame (10 ms hop × 4 subsampling)
     frame_shift = 0.04
 
     def forward(self, wave: torch.Tensor, lengths: torch.Tensor,
                 chunk_size: int | None = None, left_chunks: int | None = None
                 ) -> tuple[torch.Tensor, torch.Tensor]:
-        """wave [B, N] at 16 kHz, lengths [B] in samples -> log-probs [B, T, V], frame lengths [B].
-
-        chunk_size / left_chunks: optional chunked attention (each frame sees its own chunk plus
-        `left_chunks` chunks to the left), used later for streaming (Phase 13).
-        """
         feats, flen = self.frontend(wave, lengths)
         feats = self.specaug(feats, flen)
         x, olen = self.subsample(feats, flen)
         t = x.shape[1]
-        pad_mask = torch.arange(t, device=x.device)[None, :] >= olen[:, None]         # [B, T] True = padding
-        allowed = ~pad_mask[:, None, None, :]                                          # [B, 1, 1, T]
+        pad_mask = torch.arange(t, device=x.device)[None, :] >= olen[:, None]
+        allowed = ~pad_mask[:, None, None, :]
         if chunk_size:
             allowed = allowed & chunk_attention_mask(t, chunk_size, left_chunks, x.device)[None, None]
-        # every frame may always attend to itself, so no attention row is empty (padding rows would give NaN)
         allowed = allowed | torch.eye(t, dtype=torch.bool, device=x.device)[None, None]
         for block in self.blocks:
             x = block(x, allowed, pad_mask)
@@ -219,7 +188,6 @@ class ConformerCTC(nn.Module):
 
 
 def chunk_attention_mask(t: int, chunk: int, left_chunks: int | None, device) -> torch.Tensor:
-    """[T, T] boolean: True where frame i may attend to frame j."""
     idx = torch.arange(t, device=device) // chunk
     rel = idx[:, None] - idx[None, :]
     allowed = rel >= 0
@@ -236,7 +204,6 @@ def build_model(cfg: ConformerConfig | dict) -> ConformerCTC:
 
 
 def noam_cosine_lr(step: int, peak_lr: float, warmup: int, total: int, min_ratio: float = 0.05) -> float:
-    """Linear warmup to peak_lr, then cosine decay to min_ratio × peak_lr at `total` steps."""
     if step < warmup:
         return peak_lr * (step + 1) / warmup
     progress = min(1.0, (step - warmup) / max(1, total - warmup))

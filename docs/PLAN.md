@@ -1,4 +1,4 @@
-# Project Plan — Transkrip Sidang
+# Project Plan: Transkrip Sidang
 
 Real-time speech recognition, speaker labelling and summarization for Indonesian court hearings.
 
@@ -96,7 +96,7 @@ public Indonesian data. Full detail, diagrams and model choices: [ARCHITECTURE.m
 | Stage | Our own model / method | Baseline it must beat |
 |---|---|---|
 | Voice detection | Energy VAD (rule); optional tiny GRU VAD trained by us (Phase 15) | Energy VAD |
-| Speech-to-text (acoustic model) | **Conformer-CTC written by us**, ~8–10 M parameters, characters as output units, trained from scratch (Phase 11) | — (first baseline = greedy decoding) |
+| Speech-to-text (acoustic model) | **Conformer-CTC written by us**, ~8–10 M parameters, characters as output units, trained from scratch (Phase 11) | none (first baseline = greedy decoding) |
 | Decoder | **CTC prefix beam search written by us** + our own Kneser-Ney word n-gram LM on legal + general Indonesian text + legal hotword bonus (Phase 12) | Greedy decoding |
 | Real-time policy | **LocalAgreement-2** (Macháček et al. 2023): commit only words that two consecutive passes agree on | Fixed chunks |
 | Punctuation & capitals | BiLSTM tagger trained by us (Phase 14) | Rule-based sentence capitalization |
@@ -220,7 +220,7 @@ careful evaluation of what each component contributes. All results go in [RESULT
 
 ## 8. References
 
-- UU No. 20 Tahun 2025 tentang Kitab Undang-Undang Hukum Acara Pidana (Pasal 256 — Berita Acara Sidang).
+- UU No. 20 Tahun 2025 tentang Kitab Undang-Undang Hukum Acara Pidana (Pasal 256, Berita Acara Sidang).
 - PERMA No. 5 Tahun 2020 jo. PERMA No. 6 Tahun 2020 tentang Protokol Persidangan dan Keamanan dalam Lingkungan Pengadilan.
 - SEMA No. 4 Tahun 2012 tentang Perekaman Proses Persidangan.
 - Gulati et al. (2020). *Conformer: Convolution-augmented Transformer for Speech Recognition.* Interspeech.
@@ -231,4 +231,4 @@ careful evaluation of what each component contributes. All results go in [RESULT
 - Macháček, Dabre, Bojar (2023). *Turning Whisper into Real-Time Transcription System.* IJCNLP-AACL demo
   (source of the LocalAgreement-2 policy; we use the policy only, not the model).
 - Ardila et al. (2020). *Common Voice.* LREC. Conneau et al. (2022). *FLEURS.* Kurniawan & Louvan (2018). *IndoSum.*
-- Mahkamah Konstitusi RI — Risalah Sidang archive, https://www.mkri.id/perkara/persidangan/risalah
+- Mahkamah Konstitusi RI, Risalah Sidang archive, https://www.mkri.id/perkara/persidangan/risalah

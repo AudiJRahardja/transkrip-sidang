@@ -1,13 +1,8 @@
-# Round-2 acoustic model: same Conformer-CTC as round 1, continued from our round-1 weights on round-1 data
-# plus filtered YODAS id000 (YouTube, CC BY 3.0; see docs/DATA.md and sidang/data/yodas.py).
-# Data:    python -m sidang.data.yodas --shards 0-39
-# Train:   python train/asr.py --config config/models/asr_small_r2.toml
-
 [model]
 d_model = 144
 n_layers = 12
 n_heads = 4
-ff_mult = 4              # FFN 576
+ff_mult = 4
 conv_kernel = 15
 dropout = 0.1
 subsample_channels = 144
@@ -28,16 +23,16 @@ train = [
 ]
 dev = ["data/manifests/dev_commonvoice.jsonl", "data/manifests/dev_fleurs.jsonl"]
 max_duration = 20.0
-max_batch_seconds = 160.0   # padded audio seconds per batch (x accum_steps 2 = 320 s per update; ~2 GB GPU)
+max_batch_seconds = 160.0
 num_workers = 4
 speeds = [0.9, 1.0, 1.1]
-noise_dir = "data/noise"    # our own room-noise recordings (optional; skipped if missing)
+noise_dir = "data/noise"
 noise_prob = 0.3
 
 [train]
 name = "asr_small_r2"
-checkpoint_dir = "checkpoints/asr/r2"  # copy best.pt to checkpoints/asr/ if it beats round 1
-init_from = "checkpoints/asr/r1/best.pt"  # round-1 weights (our own); ignored when resuming
+checkpoint_dir = "checkpoints/asr/r2"
+init_from = "checkpoints/asr/r1/best.pt"
 seed = 1234
 epochs = 20
 peak_lr = 8e-4

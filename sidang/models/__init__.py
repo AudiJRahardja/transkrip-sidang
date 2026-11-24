@@ -1,10 +1,3 @@
-"""Small data classes shared by every stage of the pipeline (Word, Utterance, SessionInfo, ROLES).
-
-The neural networks designed and trained by our group live in the submodules of this package
-(e.g. `sidang.models.conformer`). They need torch and are only imported when used, so the app, the tests
-and the demo still run without torch.
-"""
-
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
@@ -24,7 +17,7 @@ ROLES = [
 
 @dataclass
 class Word:
-    start: float  # seconds from session start
+    start: float
     end: float
     text: str
     prob: float = 1.0
@@ -32,8 +25,6 @@ class Word:
 
 @dataclass
 class Utterance:
-    """One continuous turn by one speaker."""
-
     start: float
     end: float
     text: str

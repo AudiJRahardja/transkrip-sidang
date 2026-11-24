@@ -1,12 +1,3 @@
-"""Transcribe a recorded hearing (offline mode) and write transcript + summary files.
-
-    python scripts/transcribe.py hearing.mp3 --case "123/Pid.Sus/2025/PN Contoh" --out exports/
-    python scripts/transcribe.py hearing.mp3 --checkpoint checkpoints/asr/best.pt --device cpu
-    python scripts/transcribe.py --demo                            # fictional demo, no model needed
-
-Writes <name>.json, <name>.txt, <name>.srt, <name>.docx and <name>.summary.md
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -16,13 +7,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sidang.audio import iter_chunks, load_audio  # noqa: E402
-from sidang.config import load_settings  # noqa: E402
-from sidang.diarization import RoleSuggester, make_embedder  # noqa: E402
-from sidang.export import export  # noqa: E402
-from sidang.models import SessionInfo  # noqa: E402
-from sidang.pipeline import LivePipeline  # noqa: E402
-from sidang.summarize import summarize, summary_to_markdown  # noqa: E402
+from sidang.audio import iter_chunks, load_audio
+from sidang.config import load_settings
+from sidang.diarization import RoleSuggester, make_embedder
+from sidang.export import export
+from sidang.models import SessionInfo
+from sidang.pipeline import LivePipeline
+from sidang.summarize import summarize, summary_to_markdown
 
 
 def main() -> None:

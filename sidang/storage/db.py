@@ -1,9 +1,3 @@
-"""SQLite storage for sessions, utterances, speakers and summaries.
-
-Roles live on the speaker, not on each line: when the clerk says "S2 is the prosecutor",
-every line of S2 changes at once.
-"""
-
 from __future__ import annotations
 
 import json
@@ -62,7 +56,6 @@ class Repository:
             self.conn.commit()
             return cur
 
-    # ------------------------------------------------------------------ sessions
     def create_session(self, info: SessionInfo) -> int:
         cur = self._exec(
             "INSERT INTO sessions (case_number, title, court, agenda, started_at, status, metadata_json) "
@@ -87,7 +80,6 @@ class Repository:
     def delete_session(self, sid: int) -> None:
         self._exec("DELETE FROM sessions WHERE id = ?", (sid,))
 
-    # ------------------------------------------------------------------ utterances
     def add_utterance(self, sid: int, u: Utterance) -> int:
         cur = self._exec(
             'INSERT INTO utterances (session_id, start, "end", speaker, text, raw_text, confidence) '
@@ -121,7 +113,6 @@ class Repository:
             if found:
                 self._exec("INSERT OR IGNORE INTO speakers (session_id, label) VALUES (?, ?)", (found[0], speaker))
 
-    # ------------------------------------------------------------------ speakers
     def upsert_speaker(self, sid: int, label: str, **fields) -> None:
         allowed = {"role", "display_name", "suggested_role", "confidence"}
         fields = {k: v for k, v in fields.items() if k in allowed}
@@ -136,7 +127,6 @@ class Repository:
                           (sid,)).fetchall()
         return [dict(r) for r in rows]
 
-    # ------------------------------------------------------------------ summaries
     def save_summary(self, sid: int, kind: str, content: dict) -> int:
         cur = self._exec("INSERT INTO summaries (session_id, kind, created_at, content_json) VALUES (?, ?, ?, ?)",
                          (sid, kind, _now(), json.dumps(content, ensure_ascii=False)))

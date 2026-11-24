@@ -1,9 +1,3 @@
-"""Play an audio file as if it were live and print the transcript as it is committed.
-
-    python scripts/live_file.py path/to/hearing.mp3 --checkpoint checkpoints/asr/best.pt
-    python scripts/live_file.py hearing.wav --device cpu --realtime   # wait like a real mic
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -13,9 +7,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sidang.asr import StreamingTranscriber, make_engine, words_to_text  # noqa: E402
-from sidang.audio import EnergyVAD, FileSource, UtteranceSegmenter  # noqa: E402
-from sidang.config import load_settings  # noqa: E402
+from sidang.asr import StreamingTranscriber, make_engine, words_to_text
+from sidang.audio import EnergyVAD, FileSource, UtteranceSegmenter
+from sidang.config import load_settings
 
 
 def main() -> None:

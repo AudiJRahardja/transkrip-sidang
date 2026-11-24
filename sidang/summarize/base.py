@@ -1,5 +1,3 @@
-"""Summary data structures. Every point keeps the ids of the transcript lines it came from."""
-
 from __future__ import annotations
 
 import re
@@ -11,21 +9,21 @@ from ..models import Utterance
 @dataclass
 class Point:
     text: str
-    sources: list[int] = field(default_factory=list)   # utterance ids
-    time: float | None = None                          # start time of first source
+    sources: list[int] = field(default_factory=list)
+    time: float | None = None
     speaker: str | None = None
 
 
 @dataclass
 class Summary:
     engine: str = "structured"
-    overview: list[Point] = field(default_factory=list)          # narrative summary
-    agenda: list[str] = field(default_factory=list)              # stages of the hearing detected
-    parties: dict[str, list[str]] = field(default_factory=dict)  # role -> speakers
-    key_points: dict[str, list[Point]] = field(default_factory=dict)  # role -> points
+    overview: list[Point] = field(default_factory=list)
+    agenda: list[str] = field(default_factory=list)
+    parties: dict[str, list[str]] = field(default_factory=dict)
+    key_points: dict[str, list[Point]] = field(default_factory=dict)
     decisions: list[Point] = field(default_factory=list)
     next_hearing: Point | None = None
-    legal_refs: dict[str, list[dict]] = field(default_factory=dict)   # kind -> [{"text", "sources"}]
+    legal_refs: dict[str, list[dict]] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:

@@ -6,10 +6,10 @@ from sidang.features.tokenizer import CharTokenizer
 torch = pytest.importorskip("torch")
 pytest.importorskip("torchaudio")
 
-from sidang.data.manifest import Entry, write_manifest  # noqa: E402
-from sidang.features.augment import WaveAugment, mix_noise, speed_perturb  # noqa: E402
-from sidang.features.dataset import ASRDataset, DurationBatchSampler, collate, load_manifests  # noqa: E402
-from sidang.features.frontend import LogMel, SpecAugment, frames_for  # noqa: E402
+from sidang.data.manifest import Entry, write_manifest
+from sidang.features.augment import WaveAugment, mix_noise, speed_perturb
+from sidang.features.dataset import ASRDataset, DurationBatchSampler, collate, load_manifests
+from sidang.features.frontend import LogMel, SpecAugment, frames_for
 
 
 def test_tokenizer_round_trip():
@@ -18,10 +18,10 @@ def test_tokenizer_round_trip():
     text = "pasal tiga ratus anak-anak jum'at"
     ids = tok.encode(text)
     assert 0 not in ids and tok.decode(ids) == text
-    assert tok.encode(text) == ids                                  # deterministic
+    assert tok.encode(text) == ids
     assert CharTokenizer.from_dict(tok.to_dict()).vocab == tok.vocab
     with pytest.raises(ValueError):
-        tok.encode("Pasal")                                         # must be normalized first
+        tok.encode("Pasal")
 
 
 def test_logmel_shapes_and_normalization():
@@ -33,7 +33,7 @@ def test_logmel_shapes_and_normalization():
     assert flen.tolist() == [98, 48] and frames_for(16000) == 98
     valid = feats[0, :98]
     assert abs(float(valid.mean())) < 1e-3 and abs(float(valid.std()) - 1) < 0.05
-    assert float(feats[1, 48:].abs().sum()) == 0.0                 # padding stays zero
+    assert float(feats[1, 48:].abs().sum()) == 0.0
 
 
 def test_specaugment_masks_only_in_training():
@@ -72,9 +72,9 @@ def test_duration_batches_respect_budget():
         assert max(durs[i] for i in b) * len(b) <= 60 or len(b) == 1
     first = [list(b) for b in sampler]
     sampler.set_epoch(1)
-    assert [list(b) for b in sampler] != first                    # new order each epoch
+    assert [list(b) for b in sampler] != first
     sampler.set_epoch(0)
-    assert [list(b) for b in sampler] == first                    # but reproducible
+    assert [list(b) for b in sampler] == first
 
 
 def test_dataset_and_collate(tmp_path):

@@ -1,25 +1,3 @@
-"""Build training manifests from the raw datasets.
-
-    python -m sidang.data.prepare --dataset commonvoice
-    python -m sidang.data.prepare --dataset fleurs librivox --workers 8
-    python -m sidang.data.prepare --dataset all
-
-Expected raw layout (download with `python -m sidang.data.download`, see docs/DATA.md):
-
-    data/raw/commonvoice/  {train,dev,test,other}.tsv + id_{split}_0.tar
-    data/raw/fleurs/       {train,dev,test}.tsv + {train,dev,test}.tar.gz
-    data/raw/librivox/     metadata_{train,test}.csv.gz + audio_{train,test}.tgz
-    data/raw/<name>/       generic "folder" dataset: <split>/*.wav with a .txt transcript next to each file
-
-Output:
-
-    data/audio/<dataset>/<split>/<id>.wav        16 kHz mono 16-bit
-    data/manifests/<split>_<dataset>.jsonl       see sidang/data/manifest.py
-    data/manifests/stats.json                    counts, hours, speakers, rejected examples
-
-After every run, training manifests are cleaned of sentences that also appear in any dev/test manifest.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -38,9 +16,7 @@ from .textnorm import normalize_training_text
 csv.field_size_limit(10**7)
 
 
-# ---------------------------------------------------------------------------------------------- helpers
 def extract(archive: Path, dest: Path) -> Path:
-    """Extract a tar archive once (a marker file remembers that it is done)."""
     marker = dest / f".extracted_{archive.name}"
     if marker.exists():
         return dest
@@ -53,7 +29,6 @@ def extract(archive: Path, dest: Path) -> Path:
 
 
 def index_files(root: Path, suffixes=(".mp3", ".wav", ".flac", ".ogg")) -> dict[str, Path]:
-    """file name -> path, for every audio file below root."""
     return {p.name: p for p in root.rglob("*") if p.suffix.lower() in suffixes}
 
 
@@ -63,8 +38,6 @@ def _safe_id(text: str) -> str:
 
 def build(dataset: str, split: str, items: list[dict], data_root: Path, workers: int,
           stats: dict) -> list[Entry]:
-    """items: dicts with id, src, raw_text, speaker (+ optional old_spelling). Converts audio and
-    normalizes text; returns the entries that pass the filters."""
     jobs, pending = [], []
     st = stats.setdefault(f"{split}_{dataset}", {})
     for it in items:
@@ -87,23 +60,11 @@ def build(dataset: str, split: str, items: list[dict], data_root: Path, workers:
     return filter_entries(entries, stats=st)
 
 
-# ---------------------------------------------------------------------------------------------- datasets
 CV_DEV_SENTENCES = 600
 
 
 def prep_commonvoice(raw: Path, data_root: Path, workers: int, stats: dict,
                      dev_sentences: int = CV_DEV_SENTENCES) -> dict[str, list[Entry]]:
-    """Common Voice 17 (id).
-
-    Common Voice records the same sentence many times, and most not-yet-validated ("other") clips read a
-    dev or test sentence. To keep every evaluation sentence unseen in training and still use as much audio
-    as possible:
-    * test: unchanged (official test split; none of its sentences is ever trained on);
-    * dev: only `dev_sentences` randomly chosen (fixed seed) official dev sentences are kept for model
-      selection; the clips of the other dev sentences become training data (train_commonvoice-dev);
-    * other: used for training, except clips with more down- than up-votes and clips whose sentence is
-      in the (reduced) dev set or the test set.
-    """
     import random
 
     out: dict[str, list[Entry]] = {}
@@ -119,13 +80,13 @@ def prep_commonvoice(raw: Path, data_root: Path, workers: int, stats: dict,
             rows[split] = list(csv.DictReader(fh, delimiter="	", quoting=csv.QUOTE_NONE))
     files = index_files(raw / "extracted")
 
-    norm = lambda r: normalize_training_text(r["sentence"])        # noqa: E731
+    norm = lambda r: normalize_training_text(r["sentence"])
     test_sents = {norm(r) for r in rows.get("test", [])} - {None}
     dev_all = sorted({norm(r) for r in rows.get("dev", [])} - {None} - test_sents)
     dev_keep = set(random.Random(0).sample(dev_all, min(dev_sentences, len(dev_all))))
     held_out = test_sents | dev_keep
 
-    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)    # (split, name) -> items
+    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for split, items_raw in rows.items():
         for r in items_raw:
             src = files.get(r["path"])
@@ -149,8 +110,6 @@ def prep_commonvoice(raw: Path, data_root: Path, workers: int, stats: dict,
 
 
 def prep_fleurs(raw: Path, data_root: Path, workers: int, stats: dict) -> dict[str, list[Entry]]:
-    """FLEURS id_id. TSV columns: id, file name, raw text, normalized text, chars, samples, gender.
-    No speaker ids are published, so speaker stays empty."""
     out = {}
     for split in ("train", "dev", "test"):
         tsv, archive = raw / f"{split}.tsv", raw / f"{split}.tar.gz"
@@ -170,7 +129,6 @@ def prep_fleurs(raw: Path, data_root: Path, workers: int, stats: dict) -> dict[s
 
 
 def _old_spelling_books(rows: list[dict]) -> set[str]:
-    """Books written in pre-1972 spelling: many words with oe / dj / tj."""
     hits, words = Counter(), Counter()
     for r in rows:
         book = r["path"].split("/")[2]
@@ -181,7 +139,6 @@ def _old_spelling_books(rows: list[dict]) -> set[str]:
 
 
 def prep_librivox(raw: Path, data_root: Path, workers: int, stats: dict) -> dict[str, list[Entry]]:
-    """LibriVox-Indonesia, Indonesian part only (the corpus also has Javanese, Sundanese, ...)."""
     out = {}
     for split in ("train", "test"):
         meta, archive = raw / f"metadata_{split}.csv.gz", raw / f"audio_{split}.tgz"
@@ -207,8 +164,6 @@ def prep_librivox(raw: Path, data_root: Path, workers: int, stats: dict) -> dict
 
 def prep_folder(raw: Path, data_root: Path, workers: int, stats: dict, name: str | None = None
                 ) -> dict[str, list[Entry]]:
-    """Generic dataset: raw/<split>/**/<file>.wav (or .mp3/.flac) with <file>.txt next to it.
-    Optional raw/<split>/speakers.tsv: file stem <TAB> speaker id."""
     name = name or raw.name
     out = {}
     for split_dir in sorted(p for p in raw.iterdir() if p.is_dir() and p.name in ("train", "dev", "test")):
@@ -233,9 +188,7 @@ def prep_folder(raw: Path, data_root: Path, workers: int, stats: dict, name: str
 DATASETS = {"commonvoice": prep_commonvoice, "fleurs": prep_fleurs, "librivox": prep_librivox}
 
 
-# ---------------------------------------------------------------------------------------------- leakage + stats
 def dedupe_manifests(manifest_dir: Path) -> dict[str, int]:
-    """Remove from every train_* manifest the sentences found in any dev_* / test_* manifest."""
     held_out: set[str] = set()
     for p in manifest_dir.glob("*.jsonl"):
         if p.name.startswith(("dev_", "test_")):
@@ -260,7 +213,7 @@ def write_stats(manifest_dir: Path, rejected: dict) -> dict:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Prepare training data from the downloaded datasets.")
     ap.add_argument("--dataset", nargs="+", required=True,
                     help=f"{', '.join(DATASETS)}, 'all', or folder:<name> for a generic folder dataset")
     ap.add_argument("--data-root", default="data", help="folder that holds raw/, audio/ and manifests/")

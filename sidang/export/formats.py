@@ -1,5 +1,3 @@
-"""Export a hearing: BAS-style draft (.docx), plain text, subtitles (.srt) and JSON."""
-
 from __future__ import annotations
 
 import io
@@ -31,7 +29,7 @@ def _speaker_map(speakers: list[dict] | None) -> dict[str, dict]:
 
 def to_txt(info: SessionInfo, utts: list[Utterance], speakers: list[dict] | None = None) -> str:
     sp = _speaker_map(speakers)
-    head = [f"TRANSKRIP SIDANG — {info.case_number or 'tanpa nomor'}", info.court, info.agenda,
+    head = [f"TRANSKRIP SIDANG: {info.case_number or 'tanpa nomor'}", info.court, info.agenda,
             f"Mulai: {info.started_at or '-'}", DRAFT_NOTE, ""]
     body = [f"[{_clock(u.start)}] {_who(u, sp)}: {u.text}" for u in utts]
     return "\n".join([h for h in head if h is not None] + body) + "\n"
@@ -78,7 +76,7 @@ def to_docx(info: SessionInfo, utts: list[Utterance], speakers: list[dict] | Non
     style.font.size = Pt(12)
 
     header = doc.sections[0].header.paragraphs[0]
-    header.text = "DRAF — belum disahkan"
+    header.text = "DRAF (belum disahkan)"
     header.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     header.runs[0].font.color.rgb = RGBColor(0x99, 0x22, 0x22)
     header.runs[0].font.size = Pt(9)

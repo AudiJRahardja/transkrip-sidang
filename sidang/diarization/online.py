@@ -1,9 +1,3 @@
-"""Live speaker labelling by incremental clustering.
-
-Each finished utterance gets an embedding. If it is similar enough to a known speaker's average
-voice, it gets that speaker's label; otherwise a new speaker "S<n>" is created.
-"""
-
 from __future__ import annotations
 
 import numpy as np
@@ -28,7 +22,6 @@ class OnlineSpeakerClustering:
         return c @ (emb / (np.linalg.norm(emb) + 1e-9))
 
     def assign(self, emb: np.ndarray, update: bool = True) -> tuple[str, float, bool]:
-        """Returns (label, similarity, is_new_speaker)."""
         sims = self.similarities(emb)
         if len(sims) and (sims.max() >= self.threshold or len(sims) >= self.max_speakers):
             i = int(sims.argmax())
@@ -42,7 +35,6 @@ class OnlineSpeakerClustering:
         return f"S{len(self.centroids)}", 1.0, True
 
     def enroll(self, emb: np.ndarray) -> str:
-        """Add a known voice up front (e.g. each participant says one sentence before the hearing)."""
         self.centroids.append(emb.copy())
         self.counts.append(3)
         return f"S{len(self.centroids)}"

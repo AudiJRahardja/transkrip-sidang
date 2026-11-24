@@ -1,14 +1,3 @@
-"""Voice activity detection (is someone speaking?) and utterance segmentation.
-
-Detectors share one interface, `is_speech(chunk) -> float` (a 0..1 score):
-
-* EnergyVAD  - loudness compared with a running noise floor. No training needed.
-  (Our own small GRU detector is planned for Phase 15 and must beat this baseline.)
-
-UtteranceSegmenter turns the per-chunk decision into "utterance started" /
-"utterance ended" events. An utterance ends after `min_silence_ms` of silence.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,7 +14,6 @@ class EnergyVAD:
         self.adapt = adapt
 
     def is_speech(self, chunk: np.ndarray) -> float:
-        """Share of 30 ms frames in the chunk that are louder than ratio x noise floor."""
         if len(chunk) == 0:
             return 0.0
         n = max(1, len(chunk) // self.frame)
@@ -34,7 +22,6 @@ class EnergyVAD:
         speech = rms > self.ratio * self.noise_floor
         quiet = rms[~speech]
         if len(quiet):
-            # the noise floor slowly follows the quiet frames (room noise, air-con ...)
             self.noise_floor = (1 - self.adapt) * self.noise_floor + self.adapt * float(np.median(quiet))
         return float(speech.mean())
 
@@ -47,13 +34,11 @@ def make_vad(settings) -> EnergyVAD:
 
 @dataclass
 class VADEvent:
-    kind: str          # "start" or "end"
-    time: float        # seconds from session start
+    kind: str
+    time: float
 
 
 class UtteranceSegmenter:
-    """Tracks speech/silence across chunks and emits start/end events."""
-
     def __init__(self, vad, sample_rate: int = 16000, min_speech_ms: int = 250,
                  min_silence_ms: int = 800, max_utterance_s: float = 30.0, speech_score: float = 0.3):
         self.vad = vad
@@ -62,14 +47,13 @@ class UtteranceSegmenter:
         self.min_silence = min_silence_ms / 1000
         self.max_utt = max_utterance_s
         self.speech_score = speech_score
-        self.t = 0.0                 # time at end of last chunk
+        self.t = 0.0
         self.in_speech = False
         self.utt_start = 0.0
         self.speech_run = 0.0
         self.silence_run = 0.0
 
     def push(self, chunk: np.ndarray) -> tuple[bool, list[VADEvent]]:
-        """Returns (chunk_has_speech, events)."""
         dur = len(chunk) / self.sr
         self.t += dur
         score = self.vad.is_speech(chunk)
@@ -93,7 +77,6 @@ class UtteranceSegmenter:
                 events.append(VADEvent("end", self.t - self.silence_run))
 
         if self.in_speech and self.t - self.utt_start >= self.max_utt:
-            # very long monologue (e.g. reading the indictment): cut it into pieces
             events.append(VADEvent("end", self.t))
             events.append(VADEvent("start", self.t))
             self.utt_start = self.t

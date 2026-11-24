@@ -1,9 +1,3 @@
-"""FastAPI server: REST API + live WebSocket + the browser page.
-
-Run:   python -m sidang            (real model from config)
-       python -m sidang --demo     (scripted demo, no model needed)
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -32,8 +26,6 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
 class LockedEngine:
-    """One model, many sessions: only one transcription runs at a time."""
-
     def __init__(self, engine):
         self.engine = engine
         self.lock = threading.Lock()
@@ -108,13 +100,11 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
                 repo_().upsert_speaker(sid, ev["label"], suggested_role=ev["suggested_role"],
                                        confidence=ev["confidence"])
 
-    # ------------------------------------------------------------------ info
     @app.get("/api/info")
     def info():
         return {"roles": ROLES, "demo": app.state.demo, "asr_engine": "demo" if demo else settings.asr.engine,
                 "asr_model": settings.asr.checkpoint, "summary_engines": list(SUMMARY_ENGINES)}
 
-    # ------------------------------------------------------------------ sessions
     @app.post("/api/sessions")
     def create_session(body: SessionIn):
         sid = repo_().create_session(SessionInfo(**body.model_dump()))
@@ -162,7 +152,6 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
             app.state.live[sid].set_role(label, body.role)
         return {"ok": True}
 
-    # ------------------------------------------------------------------ summary
     @app.post("/api/sessions/{sid}/summary")
     def make_summary(sid: int, engine: str = "extractive"):
         need_session(sid)
@@ -174,7 +163,6 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
         repo_().save_summary(sid, s.engine, content)
         return content
 
-    # ------------------------------------------------------------------ export
     @app.get("/api/sessions/{sid}/export")
     def export_session(sid: int, format: str = "docx"):
         info = need_session(sid)
@@ -187,7 +175,6 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
         return Response(data, media_type=MEDIA[format],
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
-    # ------------------------------------------------------------------ offline file upload
     @app.post("/api/sessions/{sid}/upload")
     async def upload(sid: int, request: Request):
         need_session(sid)
@@ -212,14 +199,12 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
         count = await run_in_threadpool(work)
         return {"utterances": count}
 
-    # ------------------------------------------------------------------ demo audio
     @app.get("/api/demo/audio")
     def demo_audio():
         if app.state.demo_audio is None:
             raise HTTPException(404, "Mode demo tidak aktif")
         return Response(float32_to_pcm16(app.state.demo_audio), media_type="application/octet-stream")
 
-    # ------------------------------------------------------------------ live websocket
     @app.websocket("/ws/sessions/{sid}/live")
     async def live(ws: WebSocket, sid: int):
         await ws.accept()
@@ -259,7 +244,6 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
             app.state.live.pop(sid, None)
             repo_().end_session(sid)
 
-    # ------------------------------------------------------------------ web page
     if WEB_DIR.exists():
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 

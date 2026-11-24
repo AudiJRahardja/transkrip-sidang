@@ -1,6 +1,5 @@
 from sidang.eval import cer, der, legal_entity_recall, parse_risalah, reference_speaker_turns, rouge_l, wer
 
-# Made-up text in the same layout as an MK Risalah Sidang (not a real hearing)
 RISALAH = """
                                     1
     1. KETUA: BUDI CONTOH [00:05]

@@ -1,23 +1,3 @@
-"""YODAS (YouTube, Creative Commons videos) Indonesian subset `id000`: download, convert and filter.
-
-    python -m sidang.data.yodas --shards 0-29 --workers 6
-    python -m sidang.data.yodas --shards 0-29 --score-only     # re-score with a newer model
-
-YODAS (Li et al., 2023; espnet/yodas on Hugging Face, CC BY 3.0) cuts videos into segments at the
-uploaded caption boundaries. The captions were uploaded by the video owners, but many were made by some
-captioning tool and contain errors, and segment edges do not always match the speech. So every segment is
-scored with **our own** acoustic model (character error rate between our greedy transcript and the caption)
-and only segments where both agree well enough are kept. No outside model is involved: the filter is our
-round-1 model, trained only on the data in docs/DATA.md.
-
-Layout:
-    data/raw/yodas/id000/{text,duration}/<shard>.txt     caption text and duration per segment
-    data/raw/yodas/id000/audio/<shard>.tar.gz            16 kHz WAV segments (deleted after conversion)
-    data/audio/yodas/<shard>/<segment id>.wav            16 kHz mono 16-bit WAV
-    data/manifests/yodas_scores_<shard>.jsonl            every segment with its caption and score
-    data/manifests/train_yodas.jsonl                     kept segments
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -58,7 +38,6 @@ def _fetch(url: str, dest: Path) -> None:
 
 
 def read_pairs(path: Path) -> dict[str, str]:
-    """'<segment id> <text>' per line; text may be empty."""
     out = {}
     with open(path, encoding="utf-8") as fh:
         for line in fh:
@@ -71,12 +50,10 @@ def read_pairs(path: Path) -> dict[str, str]:
 
 
 def video_of(seg_id: str) -> str:
-    """'YouzJQCRTt8-00003-00001779-00002424' -> 'YouzJQCRTt8' (video ids may contain '-')."""
     return seg_id.rsplit("-", 3)[0]
 
 
 def extract_shard(tar_path: Path, out_dir: Path) -> None:
-    """WAVs are already 16 kHz mono; copy them out (flat), safe extraction only."""
     out_dir.mkdir(parents=True, exist_ok=True)
     with tarfile.open(tar_path, "r:gz") as tf:
         for m in tf:
@@ -96,8 +73,6 @@ def extract_shard(tar_path: Path, out_dir: Path) -> None:
 
 
 def strip_filler_hai(text: str, hyp: str) -> str:
-    """Many uploaded captions start a segment with "hai" (a captioning-tool artifact) that is not spoken.
-    Drop leading "hai" words when our model hears none there."""
     if not hyp.startswith("ha"):
         while text.startswith("hai "):
             text = text[4:]
@@ -110,7 +85,6 @@ def char_error_rate(ref: str, hyp: str) -> float:
 
 
 def score_entries(entries: list[Entry], data_root: Path, checkpoint: str, batch_seconds: float = 400.0) -> list[dict]:
-    """Greedy-decode every entry with our model and compare with its caption."""
     import soundfile as sf
     import torch
 
@@ -168,7 +142,7 @@ def shard_entries(raw: Path, shard: str, audio_root: Path) -> tuple[list[Entry],
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Download YODAS Indonesian clips and keep the ones our model agrees with.")
     ap.add_argument("--shards", default="0-29", help="e.g. 0-29 or 0,3,5 (143 shards of ~10 h exist)")
     ap.add_argument("--data", default="data")
     ap.add_argument("--checkpoint", default="checkpoints/asr/best.pt", help="our model used as the filter")
@@ -192,7 +166,6 @@ def main(argv: list[str] | None = None) -> None:
                 _fetch(f"{BASE}/{d}/{shard}.txt", raw / d / f"{shard}.txt")
             tar = raw / "audio" / f"{shard}.tar.gz"
             if not (audio_root / shard).exists():
-                # unpack into a temporary folder first, so an interrupted run never leaves a half shard
                 _fetch(f"{BASE}/audio/{shard}.tar.gz", tar)
                 tmp_dir = audio_root / f"{shard}.partial"
                 extract_shard(tar, tmp_dir)
@@ -209,7 +182,6 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{shard}: {len(scored)} segments ({dropped} dropped), keep {len(good)} = "
               f"{sum(r['duration'] for r in good) / 3600:.2f} h", flush=True)
 
-    # combine all scored shards into the training manifest
     held_out = set()
     for p in man.glob("*.jsonl"):
         if p.name.startswith(("dev_", "test_")):

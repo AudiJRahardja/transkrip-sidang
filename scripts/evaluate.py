@@ -1,18 +1,3 @@
-"""Compare our transcript with a reference and print a quality report.
-
-Reference can be:
-  * an MK Risalah Sidang converted to text   (pdftotext -layout risalah.pdf risalah.txt)
-  * a plain .txt file with the correct transcript
-Hypothesis: the .json written by scripts/transcribe.py or by the app's export.
-
-    python scripts/evaluate.py --ref data/mk/risalah_189.txt --hyp exports/sidang_189.json
-    python scripts/evaluate.py --ref ref.txt --hyp exports/x.json --summary-ref human_summary.txt
-    python scripts/evaluate.py --ref data/mk/ --hyp exports/ --csv reports/results.csv   # whole folder
-
-Note: an MK risalah often starts the clock at a different moment than the audio file. Use
---offset (seconds to add to reference times) before trusting DER.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -23,9 +8,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sidang.eval import (cer, der, legal_entity_recall, parse_risalah, reference_speaker_turns,  # noqa: E402
+from sidang.eval import (cer, der, legal_entity_recall, parse_risalah, reference_speaker_turns,
                          reference_text, rouge_l, wer)
-from sidang.text import normalize_text  # noqa: E402
+from sidang.text import normalize_text
 
 
 def load_ref(path: Path, offset: float):
@@ -47,13 +32,12 @@ def evaluate_pair(ref_path: Path, hyp_path: Path, offset: float = 0.0, summary_r
     hyp_text = " ".join(u["text"] for u in utts)
     raw_text = " ".join(u.get("raw_text") or u["text"] for u in utts)
 
-    # both sides use written numbers ("Pasal 340"), so spelling of numbers is not counted as an error
     w = wer(normalize_text(ref_text), hyp_text)
     row = {
         "file": hyp_path.name,
         "ref_words": w["ref_len"],
         "wer": round(w["wer"], 4),
-        "wer_raw_model": round(wer(ref_text, raw_text)["wer"], 4),   # before our clean-up
+        "wer_raw_model": round(wer(ref_text, raw_text)["wer"], 4),
         "sub": w["sub"], "del": w["del"], "ins": w["ins"],
         "cer": round(cer(normalize_text(ref_text), hyp_text), 4),
     }

@@ -1,10 +1,3 @@
-"""Suggest each speaker's courtroom role from what they say.
-
-Courtroom speech is very formulaic: the presiding judge opens and adjourns the hearing,
-witnesses take an oath, lawyers say "keberatan, Yang Mulia". We count those cues per speaker.
-The clerk always confirms; this only saves clicks.
-"""
-
 from __future__ import annotations
 
 import re
@@ -55,7 +48,6 @@ CUES: dict[str, list[tuple[str, float]]] = {
     ],
 }
 
-# Saying "Yang Mulia" means you are talking TO the judges, so you are probably not one.
 NEGATIVE = [(r"yang mulia", ["Hakim Ketua", "Hakim Anggota"], 1.5)]
 
 _COMPILED = {role: [(re.compile(p), w) for p, w in cues] for role, cues in CUES.items()}
@@ -86,8 +78,6 @@ class RoleSuggester:
             self.scores[speaker][role] += s
 
     def suggest_all(self) -> dict[str, tuple[str, float]]:
-        """speaker -> (role, confidence 0..1). Only one Hakim Ketua; other judge-like speakers
-        become Hakim Anggota."""
         raw: dict[str, tuple[str, float, float]] = {}
         for spk, roles in self.scores.items():
             positive = {r: s for r, s in roles.items() if s > 0}

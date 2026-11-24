@@ -1,13 +1,3 @@
-"""The live pipeline for one hearing: feed it audio chunks, get transcript events back.
-
-    audio chunk -> VAD -> streaming ASR -> (end of turn) -> speaker -> role hint -> clean-up -> event
-
-Events (plain dicts, sent to the browser as JSON):
-    {"type": "partial", "committed": str, "tentative": str, "start": float}
-    {"type": "final", "utterance": {...}}
-    {"type": "speaker", "label": "S2", "suggested_role": "Penuntut Umum", "confidence": 0.8}
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -20,9 +10,9 @@ from .diarization import OnlineSpeakerClustering, RoleSuggester
 from .models import Utterance
 from .text import make_normalizer
 
-PREROLL_S = 0.3        # audio kept before detected speech start (first syllable is often quiet)
-RING_S = 120.0         # seconds of audio kept in memory for speaker embeddings
-STEP_MS = 100          # incoming audio is processed in steps this long, whatever the client sends
+PREROLL_S = 0.3
+RING_S = 120.0
+STEP_MS = 100
 
 
 class LivePipeline:
@@ -34,13 +24,11 @@ class LivePipeline:
         self.segmenter = UtteranceSegmenter(
             vad or make_vad(settings), self.sr, settings.vad.min_speech_ms,
             settings.vad.min_silence_ms, settings.vad.max_utterance_s)
-        # the "prompt" passed to the engine is the recent committed text; our decoder can use it as
-        # language-model context
         self.transcriber = StreamingTranscriber(engine, self.sr, settings.asr.buffer_trim_s)
         self.embedder = embedder
         self.clusterer = OnlineSpeakerClustering(settings.diarization.threshold, settings.diarization.max_speakers)
         self.roles = RoleSuggester()
-        self.known_roles = dict(known_roles or {})   # confirmed by the clerk
+        self.known_roles = dict(known_roles or {})
         self.suggested: dict[str, tuple[str, float]] = {}
         self.normalize = make_normalizer(settings)
         self.on_final = on_final
@@ -54,7 +42,6 @@ class LivePipeline:
         self.utterances: list[Utterance] = []
         self.closed = False
 
-    # ------------------------------------------------------------------ audio memory
     def _remember(self, chunk: np.ndarray) -> None:
         self.ring = np.concatenate([self.ring, chunk])
         extra = len(self.ring) - int(RING_S * self.sr)
@@ -67,9 +54,7 @@ class LivePipeline:
         b = max(a, int((end - self.ring_start) * self.sr))
         return self.ring[a:b]
 
-    # ------------------------------------------------------------------ main entry
     def feed(self, chunk: np.ndarray) -> list[dict]:
-        """Accepts audio of any length (browser frames, file chunks ...)."""
         if self.closed:
             return []
         step = int(self.sr * STEP_MS / 1000)
@@ -116,7 +101,6 @@ class LivePipeline:
         return events
 
     def close(self) -> list[dict]:
-        """End of hearing: finish the turn in progress."""
         if self.closed:
             return []
         events: list[dict] = []
@@ -127,7 +111,6 @@ class LivePipeline:
         self.closed = True
         return events
 
-    # ------------------------------------------------------------------ end of a turn
     def _finalize(self) -> list[dict]:
         words = self.transcriber.finish()
         self.transcriber.reset(self.t)

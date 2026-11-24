@@ -68,13 +68,13 @@ flowchart TD
     K --> L[Send 'final' event]
 ```
 
-### 2.1 Audio input — `sidang/audio/`
+### 2.1 Audio input: `sidang/audio/`
 
 - **Sources:** browser WebSocket (PCM16), local microphone (`sounddevice`, optional), or a file decoded by
   `ffmpeg` (any format → 16 kHz mono float32). A file can be played "as if live" for testing.
 - **Chunking:** 0.5 s chunks. Our models are trained on 16 kHz mono, so everything is converted once at the edge.
 
-### 2.2 Voice activity detection — `sidang/audio/vad.py`
+### 2.2 Voice activity detection: `sidang/audio/vad.py`
 
 - `EnergyVAD`: no download, adaptive noise floor. Used in tests and on weak machines.
 - Own tiny GRU VAD (2 layers, hidden 64, 40-dim log-mel → speech probability per 10 ms) is planned for
@@ -83,7 +83,7 @@ flowchart TD
   `min_silence_ms` (default 800 ms) of silence. A boundary is a natural moment to finalize text and decide
   who spoke.
 
-### 2.3 Streaming speech-to-text — `sidang/asr/`, `sidang/models/`
+### 2.3 Streaming speech-to-text: `sidang/asr/`, `sidang/models/`
 
 **Acoustic model (our own Conformer-CTC, Phase 11).**
 
@@ -117,7 +117,7 @@ Engines implement one small interface (`ASREngine.transcribe(audio, offset, prom
 `prompt` is the recently committed text; our decoder may use it as language-model context. Available
 engines: `CTCEngine` (our model) and the scripted fake engine used in tests and the demo.
 
-### 2.4 Speakers and roles — `sidang/diarization/`
+### 2.4 Speakers and roles: `sidang/diarization/`
 
 **Live (during the hearing):**
 1. For each finished utterance compute a speaker embedding (a vector describing the voice).
@@ -146,7 +146,7 @@ on MK Risalah turns, whose speaker headers give the role labels.
 
 The suggestion is shown to the clerk; the clerk's choice always wins.
 
-### 2.5 Legal text clean-up — `sidang/text/`
+### 2.5 Legal text clean-up: `sidang/text/`
 
 Runs on each final utterance; the raw model text is kept too (`raw_text`) for auditing.
 
@@ -158,7 +158,7 @@ Runs on each final utterance; the raw model text is kept too (`raw_text`) for au
 | Glossary spelling | "penasehat hukum" → "Penasihat Hukum", "kuhap" → "KUHAP" |
 | Fillers (optional) | "eee", "emm" removed when `remove_fillers = true` |
 
-### 2.6 Summarization — `sidang/summarize/`
+### 2.6 Summarization: `sidang/summarize/`
 
 Two layers, so the summary is always checkable:
 
@@ -173,7 +173,7 @@ Two layers, so the summary is always checkable:
 
 Every summary point carries `sources: [utterance ids]` → the UI links it to the transcript.
 
-### 2.7 Storage — `sidang/storage/db.py`
+### 2.7 Storage: `sidang/storage/db.py`
 
 ```mermaid
 erDiagram
@@ -219,7 +219,7 @@ erDiagram
 
 SQLite keeps setup to zero; the schema is plain SQL so moving to PostgreSQL is easy.
 
-### 2.8 API — `sidang/api/server.py`
+### 2.8 API: `sidang/api/server.py`
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -263,7 +263,7 @@ sidang/
   models.py            Word, Utterance, Session data classes
   audio/               sources (file, mic, bytes) + VAD + utterance segmenter
   asr/                 engine interface, CTC engine, decoders, fake engine, LocalAgreement streaming
-  models/              our neural networks (Conformer-CTC, ...) — trained from random weights
+  models/              our neural networks (Conformer-CTC, ...), trained from random weights
   data/                dataset preparation, training-text normalizer, manifests, forced alignment
   features/            log-mel, SpecAugment, tokenizer, data loader
   diarization/         embedders, online clustering, offline relabelling, role suggestions
