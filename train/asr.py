@@ -184,6 +184,12 @@ def train(cfg: dict, args) -> dict:
         state.update({k: ckpt[k] for k in state if k in ckpt})
         print(f"resumed from {last_path}: step {state['step']}, epoch {state['epoch']}, "
               f"batch {state['batch_in_epoch']}, best WER {state['best_wer']:.4f}", flush=True)
+    elif tcfg.get("init_from"):
+        # continue from our own earlier model (weights only; new optimizer and LR schedule)
+        init_path = resolve(tcfg["init_from"])
+        init = torch.load(init_path, map_location=device, weights_only=False)
+        model.load_state_dict(init["model"])
+        print(f"initialized weights from {init_path}", flush=True)
 
     hours = sum(train_ds.durations()) / 3600
     print(f"model: {model.num_params() / 1e6:.2f} M parameters | train: {len(train_ds)} utterances, {hours:.1f} h, "
