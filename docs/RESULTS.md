@@ -13,6 +13,13 @@ WER/CER are computed with `sidang/eval/metrics.py` on text normalized by `sidang
 | `asr_small_r1` | 37.5 h: CV17 train + dev rest + other, FLEURS train, LibriVox-id (DATA.md) | Conformer-CTC 144×12, 6.39 M params | 45,081 steps / 100 epochs, 320 s audio per update | ≈ 3.6 h | **26.0 %** (epoch 97) | 6.8 % | round 1, greedy; RTX 2060 6 GB, ~1,150 s audio/s |
 | `asr_small_r2` | 211 h: round-1 data + 173.4 h YODAS id000 (YouTube, CC BY 3.0, filtered by our round-1 model) | same as r1, continued from r1 weights | 50,793 steps / 20 epochs, 320 s audio per update | ≈ 4 h | **23.1 %** (epoch 20) | 6.1 % | round 2, greedy; peak LR 8e-4 |
 
+Bigger model (`asr_medium`, 26 M parameters, 16 blocks, Kaggle T4). The first Kaggle run (30 epochs, about
+6 GPU hours) never learned: dev CER stayed near 100 % and the loss became NaN from epoch 18. Short tests on
+our own GPU showed the cause is depth: on clean data alone the 16-block model was stuck at 69 % dev CER after
+1,500 updates, the same model with an extra CTC loss after block 8 (intermediate CTC, weight 0.3) reached
+44 %, and an 8-block model 35 %. The config now uses intermediate CTC and stops early if dev CER is still
+above 90 % after epoch 3, or if the loss is NaN for 200 updates in a row.
+
 ### Test sets (greedy decoding, best checkpoint)
 
 | Run | CV17 test WER / CER | FLEURS test WER / CER | LibriVox test WER / CER | MK test WER / CER |

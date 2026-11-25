@@ -25,6 +25,7 @@ class ConformerConfig:
     freq_width: int = 27
     time_masks_max: int = 10
     time_mask_ratio: float = 0.05
+    inter_ctc_layer: int = 0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -152,6 +153,7 @@ class ConformerCTC(nn.Module):
         self.subsample = Conv2dSubsampling(cfg.n_mels, cfg.subsample_channels, cfg.d_model, cfg.dropout)
         self.blocks = nn.ModuleList(ConformerBlock(cfg) for _ in range(cfg.n_layers))
         self.head = nn.Linear(cfg.d_model, cfg.vocab_size)
+        self.inter_log_probs: torch.Tensor | None = None
         self.apply(self._init)
 
     @staticmethod
@@ -179,8 +181,11 @@ class ConformerCTC(nn.Module):
         if chunk_size:
             allowed = allowed & chunk_attention_mask(t, chunk_size, left_chunks, x.device)[None, None]
         allowed = allowed | torch.eye(t, dtype=torch.bool, device=x.device)[None, None]
-        for block in self.blocks:
+        self.inter_log_probs = None
+        for i, block in enumerate(self.blocks, start=1):
             x = block(x, allowed, pad_mask)
+            if self.training and i == self.cfg.inter_ctc_layer:
+                self.inter_log_probs = F.log_softmax(self.head(x).float(), dim=-1)
         return F.log_softmax(self.head(x).float(), dim=-1), olen
 
     def num_params(self) -> int:

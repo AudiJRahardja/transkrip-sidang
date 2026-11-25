@@ -189,7 +189,7 @@ def train(cfg: dict, args) -> dict:
         with open(log_path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-    def run_eval() -> None:
+    def run_eval() -> dict:
         res = evaluate(model, dev_loader, tok, device, max_batches=args.eval_batches)
         improved = res["wer"] < state["best_wer"]
         if improved:
@@ -202,8 +202,12 @@ def train(cfg: dict, args) -> dict:
         save_checkpoint(last_path, model, optimizer, scaler, state, cfg, tok)
         if improved:
             save_checkpoint(ckpt_dir / "best.pt", model, optimizer, None, state, cfg, tok)
+        return res
 
     done = False
+    bad_steps = 0
+    give_up_epoch = tcfg.get("give_up_epoch")
+    give_up_cer = tcfg.get("give_up_cer", 0.9)
     started = time.monotonic()
     max_seconds = (getattr(args, "max_hours", None) or 0) * 3600
     t_log, loss_sum, loss_n, audio_s = time.monotonic(), 0.0, 0, 0.0
@@ -217,6 +221,8 @@ def train(cfg: dict, args) -> dict:
             with torch.autocast(device_type=device.split(":")[0], dtype=torch.float16, enabled=use_amp):
                 lp, olen = model(wave, wl)
             loss = ctc_loss(lp, olen, targets, tl, blank)
+            if model.inter_log_probs is not None:
+                loss = 0.7 * loss + 0.3 * ctc_loss(model.inter_log_probs, olen, targets, tl, blank)
             scaler.scale(loss / accum).backward()
             state["batch_in_epoch"] += 1
             audio_s += float(wl.sum()) / 16000
@@ -233,6 +239,14 @@ def train(cfg: dict, args) -> dict:
                 if math.isfinite(float(loss)):
                     loss_sum += float(loss)
                     loss_n += 1
+                    bad_steps = 0
+                else:
+                    bad_steps += 1
+                    if bad_steps >= 200:
+                        print(f"loss was not a number for 200 updates in a row at step {state['step']}, "
+                              f"stopping. best.pt is kept.", flush=True)
+                        log({"event": "broken", **state})
+                        raise SystemExit(1)
                 state["train_seconds"] += time.monotonic() - t0
                 if state["step"] % log_every == 0:
                     el = time.monotonic() - t_log
@@ -262,8 +276,13 @@ def train(cfg: dict, args) -> dict:
             state["epoch"] += 1
             state["batch_in_epoch"] = 0
             if not eval_every:
-                run_eval()
+                res = run_eval()
                 last_save = time.monotonic()
+                if give_up_epoch and state["epoch"] == give_up_epoch and res["cer"] > give_up_cer:
+                    print(f"dev CER is still {res['cer']:.2f} after epoch {give_up_epoch}: the model is not "
+                          f"learning, stopping early to save GPU time.", flush=True)
+                    log({"event": "gave_up", **state})
+                    raise SystemExit(1)
     if done:
         run_eval()
     log({"event": "end", **state})
