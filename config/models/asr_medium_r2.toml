@@ -1,0 +1,48 @@
+[model]
+d_model = 256
+n_layers = 16
+n_heads = 4
+ff_mult = 4
+conv_kernel = 31
+dropout = 0.1
+subsample_channels = 256
+inter_ctc_layer = 8
+n_mels = 80
+freq_masks = 2
+freq_width = 27
+time_masks_max = 10
+time_mask_ratio = 0.05
+
+[data]
+train = [
+  "data/manifests/train_commonvoice.jsonl",
+  "data/manifests/train_commonvoice-dev.jsonl",
+  "data/manifests/train_commonvoice-other.jsonl",
+  "data/manifests/train_fleurs.jsonl",
+  "data/manifests/train_librivox.jsonl",
+  "data/manifests/train_yodas.jsonl",
+]
+dev = ["data/manifests/dev_commonvoice.jsonl", "data/manifests/dev_fleurs.jsonl"]
+max_duration = 20.0
+max_batch_seconds = 160.0
+num_workers = 4
+speeds = [0.9, 1.0, 1.1]
+noise_dir = "data/noise"
+noise_prob = 0.3
+
+[train]
+name = "asr_medium_r2"
+checkpoint_dir = "checkpoints/asr/medium_r2"
+init_from = "checkpoints/asr/medium/best.pt"
+seed = 1234
+epochs = 30
+peak_lr = 5e-4
+warmup_steps = 2000
+weight_decay = 1e-3
+grad_clip = 5.0
+amp = true
+accum_steps = 2
+log_every = 50
+save_every_minutes = 15
+give_up_epoch = 1
+give_up_cer = 0.2

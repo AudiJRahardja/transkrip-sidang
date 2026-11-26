@@ -22,9 +22,9 @@ Run it again after a new commit to refresh the code zip. Audio parts that alread
 
 ## 2. Upload both as private datasets (once)
 
-1. On kaggle.com: Settings, API, Create New Token. This downloads `kaggle.json`.
-   Put it in `C:\Users\<you>\.kaggle\kaggle.json`. Never put it in the repo.
-2. Install the tool and upload:
+1. On kaggle.com: Settings, API, Generate New Token. Copy the token and save it as the only line of
+   `C:\Users\<you>\.kaggle\access_token`. Never put it in the repo. This needs the kaggle tool 1.8 or newer.
+2. Install the tool and upload (in PowerShell write the paths as `"$env:USERPROFILE\sidang-data\kaggle\..."`):
 
 ```bash
 pip install kaggle
@@ -48,18 +48,24 @@ The run trains for at most 11 hours, saves `checkpoints/asr/medium/last.pt` and 
 
 ## 4. Next runs
 
+The line `CONFIG = ...` in the first code cell picks the config. It is now `asr_medium_r2`, which starts
+from the weights of the finished `asr_medium` run (`init_from` in the config).
+
 1. Open the notebook again, Add Input, Your Work, Notebooks: the output of the last run of this notebook.
-2. Save & Run All again. It finds the newest `last.pt` and continues from there.
+   Keep only one previous output attached.
+2. Save & Run All again. If that output has an unfinished `last.pt` of the same config, it continues from
+   there. Otherwise it starts a new run from the `init_from` weights. The run stops after epoch 1 if dev
+   CER is above 20 %, which would mean the weights did not load.
 
 When all 30 epochs are done, the last cell tests the model and writes `test_results.json`.
 
 ## 5. Bring the model home
 
-From the finished run's Output tab download `checkpoints/asr/medium/best.pt` and
-`runs/asr_medium/log.jsonl` into the same folders of the repo on your PC, then compare:
+From the finished run's Output tab download `checkpoints/asr/medium_r2/best.pt` and
+`runs/asr_medium_r2/log.jsonl` into the same folders of the repo on your PC, then compare:
 
 ```bash
-python train/asr.py --config config/models/asr_medium.toml --eval-only --checkpoint checkpoints/asr/medium/best.pt \
+python train/asr.py --config config/models/asr_medium_r2.toml --eval-only --checkpoint checkpoints/asr/medium_r2/best.pt \
     --manifests data/manifests/test_commonvoice.jsonl data/manifests/test_fleurs.jsonl data/manifests/test_librivox.jsonl
 ```
 
