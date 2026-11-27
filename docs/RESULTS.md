@@ -13,6 +13,7 @@ WER/CER are computed with `sidang/eval/metrics.py` on text normalized by `sidang
 | `asr_small_r1` | 37.5 h: CV17 train + dev rest + other, FLEURS train, LibriVox-id (DATA.md) | Conformer-CTC 144×12, 6.39 M params | 45,081 steps / 100 epochs, 320 s audio per update | ≈ 3.6 h | **26.0 %** (epoch 97) | 6.8 % | round 1, greedy; RTX 2060 6 GB, ~1,150 s audio/s |
 | `asr_small_r2` | 211 h: round-1 data + 173.4 h YODAS id000 (YouTube, CC BY 3.0, filtered by our round-1 model) | same as r1, continued from r1 weights | 50,793 steps / 20 epochs, 320 s audio per update | ≈ 4 h | **23.1 %** (epoch 20) | 6.1 % | round 2, greedy; peak LR 8e-4 |
 | `asr_medium` | same 211 h as r2 | Conformer-CTC 256×16, 26.2 M params, intermediate CTC after block 8 | 76,190 steps / 30 epochs, 320 s audio per update | ≈ 4.7 h training, 9.6 h run (Kaggle T4) | 32.8 % (epoch 29) | 9.2 % | second Kaggle run, from random weights; peak LR 1e-3 |
+| `asr_medium_r2` | same 211 h as r2 | same as `asr_medium`, continued from its weights | 71,427 steps / 28.2 of 30 epochs, 320 s audio per update | ≈ 4.5 h training, 11 h run (Kaggle T4) | 27.5 % (epoch 27) | 7.5 % | stopped by the 11 h limit; peak LR 5e-4 |
 
 Bigger model (`asr_medium`, 26 M parameters, 16 blocks, Kaggle T4). The first Kaggle run (30 epochs, about
 6 GPU hours) never learned: dev CER stayed near 100 % and the loss became NaN from epoch 18. Short tests on
@@ -27,6 +28,11 @@ model, which has had 120 epochs in total (100 in round 1 and 20 in round 2) agai
 The next run (`config/models/asr_medium_r2.toml`) continues from these weights for 30 more epochs
 with a lower peak LR (5e-4).
 
+That run stopped at the 11 hour limit after 28.2 of its 30 epochs, when the learning rate was already
+close to zero. Dev WER went from 32.8 % to 27.5 % and was nearly flat at the end. On every test set it is
+still worse than the small round-2 model, so the app keeps using round 2. With about 211 hours of
+training audio the bigger model does not pay off within the free Kaggle budget.
+
 ### Test sets (greedy decoding, best checkpoint)
 
 | Run | CV17 test WER / CER | FLEURS test WER / CER | LibriVox test WER / CER | MK test WER / CER |
@@ -34,6 +40,7 @@ with a lower peak LR (5e-4).
 | `asr_small_r1` | 24.5 % / 7.1 % | 27.7 % / 7.2 % | 14.1 % / 3.7 % | not collected yet |
 | `asr_small_r2` | **22.0 % / 6.3 %** | **24.3 % / 6.0 %** | 18.6 % / 4.5 % | not collected yet |
 | `asr_medium` | 33.2 % / 10.2 % | 33.6 % / 9.0 % | 36.3 % / 9.5 % | not collected yet |
+| `asr_medium_r2` | 27.2 % / 8.2 % | 28.0 % / 7.4 % | 29.4 % / 7.6 % | not collected yet |
 
 Dev WER fell steadily: 66.7 % (epoch 11), 52.0 % (19), 31.1 % (56), 28.2 % (70), 26.0 % (97). It was still
 improving slowly at the end, so more data helps more than more epochs. Typical errors are word-boundary
