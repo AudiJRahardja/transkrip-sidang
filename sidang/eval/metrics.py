@@ -15,25 +15,51 @@ def normalize_for_wer(text: str) -> list[str]:
 
 def edit_ops(ref: list, hyp: list) -> dict:
     n, m = len(ref), len(hyp)
-    d = [[(0, 0, 0, 0)] * (m + 1) for _ in range(n + 1)]
+    prev = [(j, 0, 0, j) for j in range(m + 1)]
     for i in range(1, n + 1):
-        d[i][0] = (i, 0, i, 0)
-    for j in range(1, m + 1):
-        d[0][j] = (j, 0, 0, j)
-    for i in range(1, n + 1):
+        cur = [(i, 0, i, 0)] + [None] * m
+        r = ref[i - 1]
         for j in range(1, m + 1):
-            if ref[i - 1] == hyp[j - 1]:
-                d[i][j] = d[i - 1][j - 1]
+            if r == hyp[j - 1]:
+                cur[j] = prev[j - 1]
                 continue
-            c, s, de, ins = d[i - 1][j - 1]
+            c, s, de, ins = prev[j - 1]
             best = (c + 1, s + 1, de, ins)
-            c, s, de, ins = d[i - 1][j]
+            c, s, de, ins = prev[j]
             best = min(best, (c + 1, s, de + 1, ins))
-            c, s, de, ins = d[i][j - 1]
+            c, s, de, ins = cur[j - 1]
             best = min(best, (c + 1, s, de, ins + 1))
-            d[i][j] = best
-    cost, s, de, ins = d[n][m]
+            cur[j] = best
+        prev = cur
+    cost, s, de, ins = prev[m]
     return {"errors": cost, "sub": s, "del": de, "ins": ins, "ref_len": n}
+
+
+def levenshtein(ref, hyp) -> int:
+    m = len(ref)
+    if m == 0:
+        return len(hyp)
+    peq: dict = {}
+    for i, c in enumerate(ref):
+        peq[c] = peq.get(c, 0) | (1 << i)
+    mask = (1 << m) - 1
+    top = 1 << (m - 1)
+    pv, mv, score = mask, 0, m
+    for c in hyp:
+        eq = peq.get(c, 0)
+        xv = eq | mv
+        xh = (((eq & pv) + pv) ^ pv) | eq
+        ph = mv | (~(xh | pv) & mask)
+        mh = pv & xh
+        if ph & top:
+            score += 1
+        elif mh & top:
+            score -= 1
+        ph = ((ph << 1) | 1) & mask
+        mh = (mh << 1) & mask
+        pv = mh | (~(xv | ph) & mask)
+        mv = ph & xv
+    return score
 
 
 def wer(reference: str, hypothesis: str) -> dict:
@@ -45,7 +71,7 @@ def wer(reference: str, hypothesis: str) -> dict:
 def cer(reference: str, hypothesis: str) -> float:
     r = list(" ".join(normalize_for_wer(reference)))
     h = list(" ".join(normalize_for_wer(hypothesis)))
-    return edit_ops(r, h)["errors"] / max(1, len(r))
+    return levenshtein(r, h) / max(1, len(r))
 
 
 def legal_entity_recall(reference: str, hypothesis: str) -> dict:

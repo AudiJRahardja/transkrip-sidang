@@ -97,9 +97,13 @@ flowchart TD
 | Loss / optimizer | CTC; AdamW with warmup + cosine decay, grad clip 5, mixed precision |
 | Word timestamps | From CTC spikes: first/last frame of each word's characters × 40 ms |
 
-**Decoder (Phase 12).** Greedy decoding first; then our own CTC prefix beam search with a word n-gram language
-model (modified Kneser-Ney, our own implementation, trained on MK Risalah, court decisions, Wikipedia) and a
-bonus for legal hotwords (`sidang/text/glossary.py`) and for case-specific names typed in by the clerk.
+**Decoder (Phase 12).** Our own CTC prefix beam search (`sidang/asr/decoder.py`, beam 16) with a word 3-gram
+language model (modified Kneser-Ney, our own implementation in `sidang/lm/ngram.py`, trained on MK hearing
+transcripts, Wikipedia and our speech training text) and a bonus for legal hotwords (`sidang/text/glossary.py`)
+and for case-specific names (`asr.hotwords`, later typed in by the clerk). The LM is applied when a word is
+complete; a word the LM does not know gets a fixed penalty, and a half-spelled word that cannot become a known
+word is penalized at once. The LM is stored as sorted arrays and opened memory-mapped, so several processes
+share one copy. Greedy decoding stays available (`asr.decoder = "greedy"`).
 
 **Real-time policy: LocalAgreement-2.** The model is not causal at first, so it runs on a growing buffer:
 

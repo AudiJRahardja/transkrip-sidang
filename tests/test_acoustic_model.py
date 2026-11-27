@@ -110,3 +110,17 @@ def test_ctc_engine_round_trip(tmp_path):
     words = engine.transcribe(np.random.default_rng(0).standard_normal(16000).astype(np.float32) * 0.1, offset=5.0)
     assert all(w.start >= 5.0 and w.end > w.start for w in words)
     assert engine.transcribe(np.zeros(100, dtype=np.float32)) == []
+
+
+def test_ctc_engine_beam_decoder(tmp_path):
+    from sidang.asr.ctc_engine import CTCEngine
+
+    tok = CharTokenizer()
+    model = build_model(TINY)
+    path = tmp_path / "best.pt"
+    torch.save({"model": model.state_dict(), "model_config": TINY.to_dict(), "tokenizer": tok.to_dict(),
+                "step": 1}, path)
+    engine = CTCEngine.from_checkpoint(path, device="cpu", decoder="beam", beam_size=4, hotwords="Budiman")
+    assert "budiman" in engine.beam.hot.words
+    words = engine.transcribe(np.random.default_rng(0).standard_normal(16000).astype(np.float32) * 0.1, offset=2.0)
+    assert all(w.start >= 2.0 and w.end > w.start for w in words)

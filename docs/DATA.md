@@ -13,9 +13,10 @@ no model, checkpoint or embedding is downloaded from anywhere.
 | **LibriVox-Indonesia** (Indonesian part) | train / test | Public domain (LibriVox) | `indonesian-nlp/librivox-indonesia` on Hugging Face | few audiobook readers |
 | **YODAS `id000`** (Li et al., 2023), round 2 | train only | CC BY 3.0 (only Creative-Commons YouTube videos) | `espnet/yodas` on Hugging Face (16 kHz WAV segments + uploaded captions) | many YouTube channels (video id used as speaker) |
 | TITML-IDN (Lestari et al., 2006) | planned: train, speaker model | research use only, on request | NII Japan | 20 |
-| MK hearings (audio + Risalah Sidang) | planned: legal-domain train (after alignment) + **test**, speakers, roles, LM | public records, cite mkri.id | mkri.id | many |
+| MK hearings (audio + Risalah Sidang) | **test** (5 hearings, Phase 12); LM text (1,300 transcripts, Phase 12); planned: legal-domain acoustic training (Phase 13), speakers, roles | public records, cite mkri.id | mkri.id (transcript PDFs and MP3 recordings on s.mkri.id) | many |
 | Moot court recordings | planned: criminal-trial test set | **signed consent** of every participant | own recordings | group + volunteers |
-| Court decisions, Wikipedia id | planned: LM and punctuation text | public | putusan3.mahkamahagung.go.id, dumps.wikimedia.org | - |
+| **Wikipedia, Indonesian** (dump of 1 Nov 2026) | LM text (Phase 12); planned: punctuation text | CC BY-SA 4.0 | dumps.wikimedia.org `idwiki-latest-pages-articles.xml.bz2` | - |
+| Court decisions (Mahkamah Agung) | planned: LM and punctuation text | public | putusan3.mahkamahagung.go.id | - |
 
 Notes:
 - **LibriVox-Indonesia is in pre-1972 spelling** ("djam poekoel doea"). The prep script detects such books
@@ -91,11 +92,41 @@ next one, ± 2 s), our round-1 model computes CTC posteriors, our own Viterbi fo
 (`ctc_forced_align`) places every character, and `cut_segments` cuts 5–20 s segments at pauses. Segments with a
 low alignment score or high CER against the round-1 transcript are dropped.
 
-**Test hearings are fixed before any training on MK data** and listed here; their audio and text must never
-enter the acoustic-model, LM or punctuation training data:
+**Test hearings are fixed before any training on MK data** and listed in `config/mk_test_hearings.json`.
+Their audio and text, and every other transcript of the same cases, must never enter the acoustic-model, LM
+or punctuation training data. The LM corpus script reads each transcript's own case numbers from its title
+page and skips every transcript that shares one with a test hearing.
 
-| # | Hearing (perkara, date) | Type | Duration | Role in project |
+| # | Hearing (MK file id, case, date) | Type | Duration | Words in transcript |
 |---|---|---|---|---|
-| 1 | *to be chosen* | | | test |
-| 2 | | | | test |
-| 3 | | | | test |
+| 1 | 15327, 435/PUU-XXIV/2026, 26 Nov 2026 | preliminary hearing (pemeriksaan pendahuluan) | 29 min | 2,966 |
+| 2 | 15322, 251, 258, 355, 362, 393-398, 401, 402/PUU-XXIV/2026, 23 Nov 2026 | verdict reading (pengucapan putusan) | 90 min | 9,140 |
+| 3 | 15242, 313, 316, 317/PUU-XXIV/2026, 12 Nov 2026 | short full-panel hearing (sidang pleno) | 6 min | 583 |
+| 4 | 15239, 411/PUU-XXIV/2026, 11 Nov 2026 | petition revision (perbaikan permohonan) | 37 min | 3,674 |
+| 5 | 15042, 01/PHPU.PRES-XXIV/2026, 1 Oct 2026 | election dispute, witnesses and experts | 211 min | 24,556 |
+
+Total 6.2 hours and 40,919 words. The transcripts are edited minutes, not word-for-word: some read-out
+documents are shortened and false starts are removed, so the WER against them includes these differences.
+`scripts/prepare_mk_test.py` turns each hearing into one test item: the speech model reads the whole
+recording from the first to the last turn in 25-second pieces, and the joined text is compared with the
+whole transcript (stage notes such as *KETUK PALU 3X* and the signature block are removed). The turn
+timestamps in the transcripts drift by up to tens of seconds, so scoring turn by turn would count speech of
+the neighbouring turn as errors.
+
+## 5. Language-model text (Phase 12)
+
+`scripts/build_lm_corpus.py` writes normalized sentences (same normalization as the speech training text) to
+`~/sidang-data/text/`. Every sentence that shares 6 or more consecutive words with a dev or test sentence is
+dropped.
+
+| Part | Source | Sentences | Words |
+|---|---|---|---|
+| `asr_train.txt` | transcripts of our speech training data (round 2 manifests) | 125,314 | 1.4 M |
+| `risalah.txt` | MK hearing transcripts, the 1,300 newest on mkri.id, test cases left out | 384,302 | 6.8 M |
+| `wiki.txt` | Indonesian Wikipedia articles (templates, tables, lists and references removed) | 8,357,323 | 159.9 M |
+
+The leak filter dropped 332 speech-training sentences, 5,251 transcript sentences and 323,844 Wikipedia
+sentences (many Common Voice prompts were taken from Wikipedia). 97 transcript files belong to the five test
+cases and were skipped; 1,202 transcripts were used (one download failed). The MK site lists its transcripts
+behind a browser check, so the list of PDF links was saved from a normal browser visit; the PDFs themselves
+were then downloaded one per second.

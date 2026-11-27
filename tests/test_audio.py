@@ -54,3 +54,14 @@ def test_load_audio_with_ffmpeg(tmp_path):
     audio = load_audio(wav)
     assert abs(len(audio) - 16000) < 200
     assert audio.dtype == np.float32
+
+
+def test_long_resample_matches_one_pass():
+    import torch
+    import torchaudio.functional as AF
+
+    from sidang.data.audio_io import resample
+
+    x = np.random.default_rng(0).standard_normal(48000 * 130).astype(np.float32) * 0.1
+    whole = AF.resample(torch.from_numpy(x), 48000, 16000).numpy()
+    np.testing.assert_allclose(resample(x, 48000, 16000), whole, atol=1e-6)

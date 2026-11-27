@@ -18,12 +18,22 @@ def read_audio(path: str | Path, sample_rate: int = SAMPLE_RATE) -> np.ndarray:
     return np.ascontiguousarray(audio, dtype=np.float32)
 
 
-def resample(audio: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
+def resample(audio: np.ndarray, sr_in: int, sr_out: int, block_s: float = 60.0, pad_s: float = 0.1) -> np.ndarray:
     import torch
     import torchaudio.functional as AF
 
-    x = torch.from_numpy(np.ascontiguousarray(audio, dtype=np.float32))
-    return AF.resample(x, sr_in, sr_out).numpy()
+    audio = np.ascontiguousarray(audio, dtype=np.float32)
+    block, pad = int(block_s * sr_in), int(pad_s * sr_in)
+    if len(audio) <= block + 2 * pad:
+        return AF.resample(torch.from_numpy(audio), sr_in, sr_out).numpy()
+    parts = []
+    for start in range(0, len(audio), block):
+        a, b = max(0, start - pad), min(len(audio), start + block + pad)
+        y = AF.resample(torch.from_numpy(audio[a:b]), sr_in, sr_out).numpy()
+        lead = round((start - a) * sr_out / sr_in)
+        keep = round(min(block, len(audio) - start) * sr_out / sr_in)
+        parts.append(y[lead:lead + keep])
+    return np.concatenate(parts)
 
 
 def write_wav(path: str | Path, audio: np.ndarray, sample_rate: int = SAMPLE_RATE) -> None:

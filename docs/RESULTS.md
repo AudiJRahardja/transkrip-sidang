@@ -64,15 +64,54 @@ python train/asr.py --config config/models/asr_small.toml --eval-only --checkpoi
 
 ## 2. Decoder ablation (Phase 12)
 
-| Decoder | CV test WER | FLEURS test WER | MK test WER | MK legal-entity recall |
-|---|---|---|---|---|
-| greedy | | | | |
-| beam | | | | |
-| beam + LM | | | | |
-| beam + LM + hotwords | | | | |
+Acoustic model: round 2 (`checkpoints/asr/best.pt`). Language model: our own word 3-gram with modified
+Kneser-Ney smoothing (`sidang/lm/ngram.py`, config `config/models/lm_legal.toml`), trained on 203 M tokens:
+Indonesian Wikipedia (160 M words), 1,202 MK hearing transcripts (6.8 M words, counted 3 times) and the
+transcripts of our speech training data (1.4 M words, counted twice). 300,000-word vocabulary, 19.7 M
+bigrams, 14.6 M trigrams (trigrams seen once are dropped). Decoder: our own CTC prefix beam search
+(`sidang/asr/decoder.py`), beam 16. LM weight and word bonus were chosen on the dev sets only
+(grid 0.5 to 1.1 by 2 to 5): weight 0.9, word bonus 5.0, penalty 10 for a word the LM does not know.
+Hotwords: legal glossary terms (`sidang/text/glossary.py`), bonus 2.0.
+
+WER / CER, lower is better:
+
+| Decoder | CV17 test | FLEURS test | LibriVox test | MK test (5 hearings, 6.2 h) | MK legal-entity recall |
+|---|---|---|---|---|---|
+| greedy | 22.0 % / 6.3 % | 24.3 % / 6.0 % | 18.5 % / 4.5 % | 54.1 % / 28.7 % | 13.7 % |
+| beam | 21.9 % / 6.2 % | 24.0 % / 6.0 % | 18.4 % / 4.5 % | 53.3 % / 28.2 % | |
+| beam + LM | 14.8 % / 5.2 % | **14.2 % / 4.7 %** | **16.7 % / 4.2 %** | 49.4 % / 31.6 % | |
+| beam + LM + hotwords | **14.7 % / 5.2 %** | 14.3 % / 4.7 % | 16.9 % / 4.3 % | **48.9 % / 31.4 %** | **24.8 %** |
+
+Dev sets (CV + FLEURS): greedy 23.1 %, beam 22.8 %, beam + LM 14.4 %.
+
+- **The language model removes about a third of the word errors** on the read-speech test sets
+  (CV 22.0 → 14.8 %, FLEURS 24.3 → 14.2 %). Most fixes are word boundaries and spelling of real words
+  ("sudah terlambat berapa maka" → "sudah terlambat berapa lamakah").
+- **MK hearings are much harder**: far-field microphones, overlapping speech, long legal words and
+  transcripts that are edited minutes rather than word-for-word. Beam + LM lowers word errors there
+  (54.1 → 48.9 %) and nearly doubles the share of legal references that come out right (articles,
+  law numbers, case numbers: 22 → 40 of 161). Letter errors go up (28.7 → 31.4 %) because on unclear
+  stretches the LM makes the decoder write fewer words: the output is 9,300 words shorter than the
+  transcripts instead of 5,900. The LM weights were tuned on read speech; tuning on legal speech needs a
+  legal dev set, which comes with the aligned MK data (Phase 13). The test hearings were not used for tuning.
+- Hotwords help a little on MK and are neutral elsewhere. They matter most for names typed in before a
+  hearing (`asr.hotwords`), which this test does not measure.
+- A first LM version made results worse (dev WER 26.9 %): the decoder joined two words into one unknown
+  word, because unknown words have about 1 % probability in the training text. Unknown words now get a
+  fixed penalty, and a half-spelled word that cannot become any known word is penalized at once.
+  `tests/test_lm.py` checks this.
+
+Reproduce:
+
+```bash
+python scripts/build_lm_corpus.py asr; python scripts/build_lm_corpus.py wiki; python scripts/build_lm_corpus.py risalah
+python train/lm.py --config config/models/lm_legal.toml
+python scripts/prepare_mk_test.py
+python scripts/tune_decoder.py --lm checkpoints/lm/legal_3gram --alphas 0.5 0.7 0.9 1.1 --betas 2 3 4 5     --test data/manifests/test_commonvoice.jsonl data/manifests/test_fleurs.jsonl data/manifests/test_librivox.jsonl mk_test
+```
 
 ## 3. Speed
 
 | Machine | Model | RTF | Committed-text latency |
 |---|---|---|---|
-| | | | |
+| RTX 2060 6 GB + desktop CPU | round 2, beam 16 + LM + hotwords (30 s of MK audio in 1.3 s, one CPU core for the search) | 0.044 | not measured yet |

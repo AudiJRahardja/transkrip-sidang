@@ -35,7 +35,7 @@ Mic ─► Voice detection ─► Streaming speech-to-text ─► Speaker + role
 |---|---|---|
 | Voice detection | Energy VAD (own GRU VAD planned) | `sidang/audio/` |
 | Speech-to-text | Own Conformer-CTC acoustic model + LocalAgreement-2 streaming | `sidang/models/`, `sidang/asr/` |
-| Decoder | Greedy; own CTC prefix beam search + own legal n-gram LM + hotwords (Phase 12) | `sidang/asr/` |
+| Decoder | Own CTC prefix beam search + own legal 3-gram LM (Kneser-Ney) + hotwords; greedy as fallback | `sidang/asr/`, `sidang/lm/` |
 | Speakers | Online voice clustering (spectral baseline; own speaker-embedding model in Phase 15) | `sidang/diarization/` |
 | Roles | Suggestions from courtroom phrases (+ own classifier in Phase 16), confirmed by the clerk | `sidang/diarization/roles.py` |
 | Legal clean-up | Pasal / ayat / UU / Rupiah / dates / glossary | `sidang/text/` |
@@ -68,6 +68,16 @@ python -m sidang.data.download --dataset commonvoice fleurs librivox       # raw
 python -m sidang.data.prepare  --dataset fleurs librivox commonvoice       # 16 kHz WAV + manifests
 python train/asr.py --config config/models/asr_small.toml                 # train (resumes automatically)
 python train/asr.py --config config/models/asr_small.toml --eval-only     --checkpoint checkpoints/asr/best.pt --manifests data/manifests/test_commonvoice.jsonl
+```
+
+Our own language model for the decoder (text only, no pretrained model):
+
+```bash
+python scripts/build_lm_corpus.py asr        # transcripts of the speech training data
+python scripts/build_lm_corpus.py wiki       # Indonesian Wikipedia dump in ~/sidang-data/text/
+python scripts/build_lm_corpus.py risalah    # MK hearing transcripts (list in ~/sidang-data/text/risalah_list.jsonl)
+python train/lm.py --config config/models/lm_legal.toml                    # -> checkpoints/lm/legal_3gram
+python scripts/tune_decoder.py --lm checkpoints/lm/legal_3gram             # greedy vs beam vs beam + LM
 ```
 
 Details: [docs/DATA.md](docs/DATA.md) (data) and [docs/RESULTS.md](docs/RESULTS.md) (every run). On a free

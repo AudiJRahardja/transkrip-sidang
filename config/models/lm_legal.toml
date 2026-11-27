@@ -1,0 +1,18 @@
+order = 3
+min_count = 3
+max_vocab = 300000
+prune = [1, 2]
+output = "checkpoints/lm/legal_3gram"
+perplexity_on = ["dev_commonvoice", "dev_fleurs"]
+
+[[sources]]
+path = "~/sidang-data/text/risalah.txt"
+repeat = 3
+
+[[sources]]
+path = "~/sidang-data/text/asr_train.txt"
+repeat = 2
+
+[[sources]]
+path = "~/sidang-data/text/wiki.txt"
+repeat = 1

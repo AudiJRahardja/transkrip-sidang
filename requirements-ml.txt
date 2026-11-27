@@ -5,3 +5,4 @@ torch>=2.2                 # our Conformer-CTC, speaker, punctuation and summary
 torchaudio>=2.2            # feature extraction (log-mel) and resampling only
 soundfile>=0.12            # reading/writing training audio (WAV, MP3, FLAC)
 sounddevice>=0.4           # local microphone input
+pypdf>=4.0               # text of MK hearing transcripts (PDF) for the language model

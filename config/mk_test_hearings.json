@@ -1,0 +1,83 @@
+{
+ "note": "MK test hearings. Their audio and text, and every transcript of the same cases, are never used for training.",
+ "hearings": [
+  {
+   "id": "15327",
+   "kind": "preliminary hearing (pemeriksaan pendahuluan)",
+   "cases": [
+    "435/PUU-XXIV/2026"
+   ],
+   "pdf": "https://s.mkri.id/public/content/persidangan/risalah/15327_Risalah-pdf_PERMOHONAN%20NOMOR%20435.PUU-XXIV.2026%20tgl.%2026%20November%202026%20by.pdf",
+   "audio": "https://s.mkri.id/public/content/persidangan/risalah/audio/15327_Risalah-audio_MASTER.mp3"
+  },
+  {
+   "id": "15322",
+   "kind": "verdict reading (pengucapan putusan), 12 cases",
+   "cases": [
+    "251/PUU-XXIV/2026",
+    "258/PUU-XXIV/2026",
+    "355/PUU-XXIV/2026",
+    "362/PUU-XXIV/2026",
+    "393/PUU-XXIV/2026",
+    "394/PUU-XXIV/2026",
+    "395/PUU-XXIV/2026",
+    "396/PUU-XXIV/2026",
+    "397/PUU-XXIV/2026",
+    "398/PUU-XXIV/2026",
+    "401/PUU-XXIV/2026",
+    "402/PUU-XXIV/2026"
+   ],
+   "pdf": "https://s.mkri.id/public/content/persidangan/risalah/15322_Risalah-pdf_PUTUSAN%20251.258.355.362.393.394.395.396.397.398.401.402.PUU-XXIV.2026%20tgl.%2023%20November%202026%20.pdf",
+   "audio": "https://s.mkri.id/public/content/persidangan/risalah/audio/15322_Risalah-audio_MASTER.mp3"
+  },
+  {
+   "id": "15242",
+   "kind": "full-panel hearing (sidang pleno), short",
+   "cases": [
+    "313/PUU-XXIV/2026",
+    "316/PUU-XXIV/2026",
+    "317/PUU-XXIV/2026"
+   ],
+   "pdf": "https://s.mkri.id/public/content/persidangan/risalah/15242_Risalah-pdf_PERMOHONAN%20NOMOR%20313.316.317.PUU-XXIV.2026%20tgl.%2012%20November%202026%20rev.pdf",
+   "audio": "https://s.mkri.id/public/content/persidangan/risalah/audio/15242_Risalah-audio_MASTER.mp3"
+  },
+  {
+   "id": "15239",
+   "kind": "petition revision (perbaikan permohonan)",
+   "cases": [
+    "411/PUU-XXIV/2026"
+   ],
+   "pdf": "https://s.mkri.id/public/content/persidangan/risalah/15239_Risalah-pdf_PERMOHONAN%20NOMOR%20411.PUU-XXIV.2026%20tgl.%2011%20November%202026.pdf",
+   "audio": "https://s.mkri.id/public/content/persidangan/risalah/audio/15239_Risalah-audio_MASTER.mp3"
+  },
+  {
+   "id": "15042",
+   "kind": "election dispute evidence hearing with witnesses and experts (PHPU)",
+   "cases": [
+    "1/PHPU.PRES-XXIV/2026"
+   ],
+   "pdf": "https://s.mkri.id/public/content/persidangan/risalah/15042_Risalah-pdf_PERMOHONAN%20NOMOR%201.PHPU-XXIV.2026%20tgl.%201%20Oktober%202026%20-%20rev%201.pdf",
+   "audio": "https://s.mkri.id/public/content/persidangan/risalah/audio/15042_Risalah-audio_MASTER.mp3"
+  }
+ ],
+ "cases": [
+  "1/PHPU.PRES-XXIV/2026",
+  "251/PUU-XXIV/2026",
+  "258/PUU-XXIV/2026",
+  "313/PUU-XXIV/2026",
+  "316/PUU-XXIV/2026",
+  "317/PUU-XXIV/2026",
+  "355/PUU-XXIV/2026",
+  "362/PUU-XXIV/2026",
+  "393/PUU-XXIV/2026",
+  "394/PUU-XXIV/2026",
+  "395/PUU-XXIV/2026",
+  "396/PUU-XXIV/2026",
+  "397/PUU-XXIV/2026",
+  "398/PUU-XXIV/2026",
+  "401/PUU-XXIV/2026",
+  "402/PUU-XXIV/2026",
+  "411/PUU-XXIV/2026",
+  "435/PUU-XXIV/2026"
+ ]
+}

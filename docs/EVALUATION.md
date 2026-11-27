@@ -40,6 +40,9 @@ Run every decoder variant and keep each output in its own folder (ablation table
 | C: beam + LM | `--decoder beam` with our legal n-gram LM (`SIDANG_ASR__LM_PATH=...`) |
 | D: beam + LM + hotwords | as C with `SIDANG_ASR__USE_HOTWORDS=true` |
 
+The fixed MK test set (five hearings in `config/mk_test_hearings.json`) is scored as whole hearings with
+`scripts/prepare_mk_test.py` and `scripts/tune_decoder.py ... --test mk_test` (see `docs/DATA.md` section 4).
+
 **Test leakage:** the MK test hearings are fixed in `docs/DATA.md`. Their audio and text must never be used
 for training the acoustic model, the language model or the punctuation model.
 
