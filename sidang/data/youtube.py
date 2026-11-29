@@ -88,8 +88,8 @@ def score_entries(entries: list[Entry], data_root: Path, checkpoint: str, batch_
     import soundfile as sf
     import torch
 
-    from ..asr.ctc_decode import greedy_text
-    from ..asr.ctc_engine import load_checkpoint, pick_device
+    from ..asr.greedy import greedy_text
+    from ..asr.engine import load_checkpoint, pick_device
 
     device = pick_device("auto")
     model, tok, _ = load_checkpoint(checkpoint, device)
