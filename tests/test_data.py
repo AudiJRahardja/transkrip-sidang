@@ -148,7 +148,7 @@ def test_turn_windows_from_risalah():
 
 
 def test_mk_locate_finds_garbled_phrase_in_transcript():
-    from sidang.data.mk_align import locate
+    from sidang.data.court_align import locate
 
     ref = ("baik sidang dibuka dan terbuka untuk umum silakan pemohon memperkenalkan diri terima kasih yang mulia "
            "kami kuasa hukum pemohon hadir pada hari ini").split()
@@ -158,7 +158,7 @@ def test_mk_locate_finds_garbled_phrase_in_transcript():
 
 
 def test_mk_segment_hyp_cuts_at_pauses():
-    from sidang.data.mk_align import segment_hyp
+    from sidang.data.court_align import segment_hyp
 
     words = [TimedWord(f"w{i}", i * 0.5, i * 0.5 + 0.4, 1.0) for i in range(10)]
     words += [TimedWord(f"v{i}", 10 + i * 0.5, 10 + i * 0.5 + 0.4, 1.0) for i in range(10)]

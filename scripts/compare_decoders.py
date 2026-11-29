@@ -14,7 +14,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from sidang.asr.ctc_decode import greedy_text  # noqa: E402
+from sidang.asr.greedy import greedy_text  # noqa: E402
 from sidang.asr.decoder import BeamDecoder, Hotwords  # noqa: E402
 from sidang.eval.metrics import levenshtein, normalize_for_wer  # noqa: E402
 
@@ -24,7 +24,7 @@ CACHE = ROOT / "runs" / "decoder_cache"
 def log_probs_for(checkpoint: Path, manifest: Path) -> tuple[list[np.ndarray], list[str], list[str]]:
     out = CACHE / f"{checkpoint.parent.name}_{checkpoint.stem}_{manifest.stem}.npz"
     if manifest.stem == "mk_test" and not out.exists():
-        raise SystemExit(f"{out} not found: run scripts/prepare_mk_test.py first")
+        raise SystemExit(f"{out} not found: run scripts/make_court_test.py first")
     if out.exists():
         data = np.load(out, allow_pickle=True)
         if "groups" in data.files:
@@ -32,7 +32,7 @@ def log_probs_for(checkpoint: Path, manifest: Path) -> tuple[list[np.ndarray], l
         return list(data["lp"]), list(data["refs"]), list(data["vocab"])
     import torch
 
-    from sidang.asr.ctc_engine import load_checkpoint
+    from sidang.asr.engine import load_checkpoint
     from sidang.data.audio_io import read_audio
     from sidang.data.manifest import data_root_of, read_manifest
 

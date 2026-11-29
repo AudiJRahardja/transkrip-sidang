@@ -16,7 +16,7 @@ from sidang.lm.corpus import LeakFilter, header_cases, pdf_text, risalah_sentenc
 HELD_OUT = ["dev_commonvoice", "dev_fleurs", "test_commonvoice", "test_fleurs", "test_librivox"]
 TRAIN = ["train_commonvoice", "train_commonvoice-dev", "train_commonvoice-other", "train_fleurs",
          "train_librivox", "train_yodas"]
-TEST_HEARINGS = ROOT / "config" / "mk_test_hearings.json"
+TEST_HEARINGS = ROOT / "config" / "court_test_hearings.json"
 
 
 def held_out_texts(manifests: Path) -> list[str]:

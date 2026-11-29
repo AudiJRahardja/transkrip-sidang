@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from ..models import Word
-from .ctc_decode import greedy_words
+from .greedy import greedy_words
 from .decoder import BeamDecoder, Hotwords
 
 
@@ -26,7 +26,7 @@ def load_checkpoint(path: str | Path, device: str = "cpu"):
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"No acoustic-model checkpoint at {path}. Train one first: "
-                                f"python train/asr.py --config config/models/asr_small.toml")
+                                f"python train/asr.py --config config/models/small.toml")
     ckpt = torch.load(path, map_location=device, weights_only=False)
     model = build_model(ckpt["model_config"])
     model.load_state_dict(ckpt["model"])

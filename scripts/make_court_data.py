@@ -15,11 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from prepare_mk_test import SR, LazyAudio, best_offset, clean_turn, log_probs, split_points  # noqa: E402
+from make_court_test import SR, LazyAudio, best_offset, clean_turn, log_probs, split_points  # noqa: E402
 
-from sidang.asr.ctc_decode import greedy_words  # noqa: E402
+from sidang.asr.greedy import greedy_words  # noqa: E402
 from sidang.data.align import TimedWord  # noqa: E402
-from sidang.data.mk_align import char_error, locate, ref_word_times, segment_hyp  # noqa: E402
+from sidang.data.court_align import char_error, locate, ref_word_times, segment_hyp  # noqa: E402
 from sidang.eval.risalah import parse_risalah  # noqa: E402
 from sidang.lm.corpus import header_cases, pdf_text  # noqa: E402
 
@@ -130,10 +130,10 @@ def main(argv=None):
     args = ap.parse_args(argv)
     import torch
 
-    from sidang.asr.ctc_engine import load_checkpoint
+    from sidang.asr.engine import load_checkpoint
     from sidang.data.manifest import data_root_of
 
-    test = json.loads((ROOT / "config" / "mk_test_hearings.json").read_text(encoding="utf-8"))
+    test = json.loads((ROOT / "config" / "court_test_hearings.json").read_text(encoding="utf-8"))
     blocked_cases, blocked_ids = set(test["cases"]), {h["id"] for h in test["hearings"]}
     hearings = []
     for line in open(args.list, encoding="utf-8"):

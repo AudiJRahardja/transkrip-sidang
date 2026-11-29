@@ -17,7 +17,7 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from sidang.asr.ctc_decode import greedy_text
+from sidang.asr.greedy import greedy_text
 from sidang.eval.metrics import cer as cer_fn
 from sidang.eval.metrics import edit_ops, normalize_for_wer
 from sidang.features.augment import WaveAugment
@@ -298,7 +298,7 @@ def _skip_batches(loader, sampler, n: int):
 
 
 def eval_only(cfg: dict, args) -> None:
-    from sidang.asr.ctc_engine import load_checkpoint
+    from sidang.asr.engine import load_checkpoint
 
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     model, tok, meta = load_checkpoint(args.checkpoint, device)

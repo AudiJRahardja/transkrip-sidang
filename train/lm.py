@@ -31,7 +31,7 @@ def expand(path: str) -> Path:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Train our own word n-gram language model (modified Kneser-Ney).")
-    ap.add_argument("--config", default="config/models/lm_legal.toml")
+    ap.add_argument("--config", default="config/models/language_model.toml")
     args = ap.parse_args(argv)
     cfg = tomllib.loads((ROOT / args.config).read_text(encoding="utf-8"))
     sources = cfg["sources"]

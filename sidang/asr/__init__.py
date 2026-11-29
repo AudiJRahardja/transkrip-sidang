@@ -8,7 +8,7 @@ def make_engine(settings, script=None) -> ASREngine:
     if cfg.engine == "fake":
         return ScriptedEngine(script or [], sample_rate=settings.audio.sample_rate)
     if cfg.engine == "ctc":
-        from .ctc_engine import CTCEngine
+        from .engine import CTCEngine
 
         return CTCEngine.from_settings(settings)
     raise ValueError(f"Unknown ASR engine: {cfg.engine}")
