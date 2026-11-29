@@ -6,7 +6,7 @@ import numpy as np
 
 from .asr import StreamingTranscriber, words_to_text
 from .audio import UtteranceSegmenter, make_vad
-from .diarization import OnlineSpeakerClustering, RoleSuggester
+from .speakers import OnlineSpeakerClustering, RoleSuggester
 from .models import Utterance
 from .text import make_normalizer
 
@@ -26,7 +26,7 @@ class LivePipeline:
             settings.vad.min_silence_ms, settings.vad.max_utterance_s)
         self.transcriber = StreamingTranscriber(engine, self.sr, settings.asr.buffer_trim_s)
         self.embedder = embedder
-        self.clusterer = OnlineSpeakerClustering(settings.diarization.threshold, settings.diarization.max_speakers)
+        self.clusterer = OnlineSpeakerClustering(settings.speakers.threshold, settings.speakers.max_speakers)
         self.roles = RoleSuggester()
         self.known_roles = dict(known_roles or {})
         self.suggested: dict[str, tuple[str, float]] = {}
@@ -133,7 +133,7 @@ class LivePipeline:
         return [{"type": "final", "utterance": utt.to_dict()}] + events
 
     def _who(self, start: float, end: float) -> tuple[str, list[dict]]:
-        too_short = end - start < self.s.diarization.min_utterance_s
+        too_short = end - start < self.s.speakers.min_utterance_s
         if self.embedder is None or (too_short and self.last_speaker):
             label = self.last_speaker or "S1"
             if self.last_speaker is None:

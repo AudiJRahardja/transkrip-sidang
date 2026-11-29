@@ -7,7 +7,7 @@ from sidang.api import create_app
 from sidang.audio import float32_to_pcm16, iter_chunks
 from sidang.config import load_settings
 from sidang.demo import build_demo
-from sidang.diarization import SpectralEmbedder
+from sidang.speakers import SpectralEmbedder
 from sidang.storage import Repository
 
 

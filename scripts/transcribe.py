@@ -9,11 +9,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sidang.audio import iter_chunks, load_audio
 from sidang.config import load_settings
-from sidang.diarization import RoleSuggester, make_embedder
+from sidang.speakers import RoleSuggester, make_embedder
 from sidang.export import export
 from sidang.models import SessionInfo
 from sidang.pipeline import LivePipeline
-from sidang.summarize import summarize, summary_to_markdown
+from sidang.summary import summarize, summary_to_markdown
 
 
 def main() -> None:
@@ -31,7 +31,7 @@ def main() -> None:
     ap.add_argument("--out", default="exports")
     args = ap.parse_args()
 
-    over = {"asr": {}, "diarization": {}}
+    over = {"asr": {}, "speakers": {}}
     if args.checkpoint:
         over["asr"]["checkpoint"] = args.checkpoint
     if args.decoder:
@@ -39,7 +39,7 @@ def main() -> None:
     if args.device:
         over["asr"]["device"] = args.device
     if args.embedder:
-        over["diarization"]["embedder"] = args.embedder
+        over["speakers"]["embedder"] = args.embedder
     settings = load_settings(overrides=over)
     sr = settings.audio.sample_rate
 

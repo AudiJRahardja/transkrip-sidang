@@ -25,7 +25,7 @@ hotwords = ""
 step_s = 1.0
 buffer_trim_s = 15.0
 
-[diarization]
+[speakers]
 embedder = "spectral"
 threshold = 0.6
 max_speakers = 12
@@ -36,7 +36,7 @@ normalize_numbers = true
 fix_glossary = true
 remove_fillers = false
 
-[summarize]
+[summary]
 engine = "structured"
 max_sentences = 8
 

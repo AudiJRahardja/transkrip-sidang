@@ -1,5 +1,5 @@
 from sidang.audio.synth import voice
-from sidang.diarization import OnlineSpeakerClustering, RoleSuggester, SpectralEmbedder, relabel_by_overlap, score_text
+from sidang.speakers import OnlineSpeakerClustering, RoleSuggester, SpectralEmbedder, relabel_by_overlap, score_text
 from sidang.models import Utterance
 
 

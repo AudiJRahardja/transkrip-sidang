@@ -11,7 +11,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from sidang.asr.ctc_decode import greedy_text  # noqa: E402
+from sidang.asr.greedy import greedy_text  # noqa: E402
 from sidang.data.textnorm import normalize_training_text  # noqa: E402
 from sidang.eval.risalah import parse_risalah  # noqa: E402
 from sidang.lm.corpus import pdf_text  # noqa: E402
@@ -104,11 +104,11 @@ def main(argv=None):
     args = ap.parse_args(argv)
     import torch
 
-    from sidang.asr.ctc_engine import load_checkpoint
+    from sidang.asr.engine import load_checkpoint
     device = "cuda" if torch.cuda.is_available() else "cpu"
     ckpt = ROOT / args.checkpoint
     model, tok, _ = load_checkpoint(ckpt, device)
-    test = json.loads((ROOT / "config" / "mk_test_hearings.json").read_text(encoding="utf-8"))
+    test = json.loads((ROOT / "config" / "court_test_hearings.json").read_text(encoding="utf-8"))
     cache = ROOT / "runs" / "decoder_cache"
     cache.mkdir(parents=True, exist_ok=True)
     prefix = f"{ckpt.parent.name}_{ckpt.stem}_mk"

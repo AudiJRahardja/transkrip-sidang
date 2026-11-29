@@ -4,7 +4,7 @@ import pytest
 torch = pytest.importorskip("torch")
 pytest.importorskip("torchaudio")
 
-from sidang.asr.ctc_decode import collapse, greedy_text, greedy_words
+from sidang.asr.greedy import collapse, greedy_text, greedy_words
 from sidang.features.tokenizer import CharTokenizer
 from sidang.models.conformer import ConformerConfig, build_model, chunk_attention_mask, noam_cosine_lr
 
@@ -98,8 +98,8 @@ def test_tiny_model_overfits_five_samples():
     assert hyps == texts, f"loss {float(loss):.3f}: {hyps}"
 
 
-def test_ctc_engine_round_trip(tmp_path):
-    from sidang.asr.ctc_engine import CTCEngine
+def test_engine_round_trip(tmp_path):
+    from sidang.asr.engine import CTCEngine
 
     tok = CharTokenizer()
     model = build_model(TINY)
@@ -112,8 +112,8 @@ def test_ctc_engine_round_trip(tmp_path):
     assert engine.transcribe(np.zeros(100, dtype=np.float32)) == []
 
 
-def test_ctc_engine_beam_decoder(tmp_path):
-    from sidang.asr.ctc_engine import CTCEngine
+def test_engine_beam_decoder(tmp_path):
+    from sidang.asr.engine import CTCEngine
 
     tok = CharTokenizer()
     model = build_model(TINY)

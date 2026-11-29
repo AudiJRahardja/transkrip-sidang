@@ -1,6 +1,6 @@
 import pytest
 
-from sidang.summarize import summarize, summary_to_markdown
+from sidang.summary import summarize, summary_to_markdown
 
 
 def test_structured_summary(hearing):

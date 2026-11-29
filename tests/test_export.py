@@ -3,7 +3,7 @@ import json
 
 from sidang.export import export, to_srt
 from sidang.models import SessionInfo
-from sidang.summarize import summarize
+from sidang.summary import summarize
 
 INFO = SessionInfo(case_number="123/Pid.Sus/2025/PN Contoh", court="Pengadilan Negeri Contoh",
                    agenda="Pemeriksaan saksi", started_at="2026-01-12T09:00:00")

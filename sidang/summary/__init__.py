@@ -10,10 +10,10 @@ ENGINES = ("structured", "extractive")
 
 def summarize(utterances: list[Utterance], settings=None, engine: str | None = None) -> Summary:
     utterances = [u for u in utterances if u.text.strip()]
-    engine = engine or (settings.summarize.engine if settings else "structured")
+    engine = engine or (settings.summary.engine if settings else "structured")
     if engine not in ENGINES:
         raise ValueError(f"Unknown summary engine: {engine}")
-    max_sent = settings.summarize.max_sentences if settings else 8
+    max_sent = settings.summary.max_sentences if settings else 8
 
     s = structured_summary(utterances)
     s.engine = engine
