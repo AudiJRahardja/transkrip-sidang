@@ -1,4 +1,4 @@
-from sidang.data.yodas import parse_shards, read_pairs, strip_filler_hai, video_of
+from sidang.data.youtube import parse_shards, read_pairs, strip_filler_hai, video_of
 
 
 def test_parse_shards():

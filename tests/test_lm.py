@@ -4,7 +4,7 @@ import random
 import numpy as np
 import pytest
 
-from sidang.asr.ctc_decode import greedy_text
+from sidang.asr.greedy import greedy_text
 from sidang.asr.decoder import BeamDecoder, Hotwords
 from sidang.lm.corpus import LeakFilter, clean_wikitext, split_sentences
 from sidang.lm.ngram import NGramLM, build_vocab, encode_corpus, read_arpa, train_kneser_ney

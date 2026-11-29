@@ -46,7 +46,7 @@ class SpectralEmbedder:
 
 
 def make_embedder(settings):
-    name = settings.diarization.embedder
+    name = settings.speakers.embedder
     if name == "spectral":
         return SpectralEmbedder(settings.audio.sample_rate)
     raise ValueError(f"Unknown speaker embedder: {name}")

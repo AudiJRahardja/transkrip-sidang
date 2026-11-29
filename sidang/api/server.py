@@ -14,13 +14,13 @@ from pydantic import BaseModel
 
 from ..audio import float32_to_pcm16, iter_chunks, load_audio, pcm16_to_float32
 from ..config import load_settings
-from ..diarization import make_embedder
+from ..speakers import make_embedder
 from ..export import MEDIA, export
 from ..models import ROLES, SessionInfo
 from ..pipeline import LivePipeline
 from ..storage import Repository
-from ..summarize import ENGINES as SUMMARY_ENGINES
-from ..summarize import summarize, summary_to_markdown
+from ..summary import ENGINES as SUMMARY_ENGINES
+from ..summary import summarize, summary_to_markdown
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -265,7 +265,7 @@ def main() -> None:
 
     settings = load_settings()
     if args.demo:
-        settings = load_settings(overrides={"diarization": {"embedder": "spectral"}})
+        settings = load_settings(overrides={"speakers": {"embedder": "spectral"}})
     app = create_app(settings, demo=args.demo)
     uvicorn.run(app, host=args.host or settings.server.host, port=args.port or settings.server.port)
 
