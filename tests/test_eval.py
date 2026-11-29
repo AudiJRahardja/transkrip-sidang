@@ -58,3 +58,12 @@ def test_parse_risalah():
     assert "SIDANG DITUTUP" in turns[2].text
     spk = reference_speaker_turns(turns, last_end=70)
     assert spk[-1] == (62, 70, "HAKIM ANGGOTA:Ani Contoh")
+
+
+def test_risalah_header_without_number_or_role():
+    from sidang.eval.risalah import parse_risalah
+
+    text = "1. KETUA: SALDI ISRA [00:00]\nSidang dibuka.\nSYAMSUL JAHIDIN [00:44]\nTerima kasih, Yang Mulia.\n"
+    turns = parse_risalah(text)
+    assert [(t.start, t.role_raw, t.text) for t in turns] == [
+        (0, "KETUA", "Sidang dibuka."), (44, "SYAMSUL JAHIDIN", "Terima kasih, Yang Mulia.")]

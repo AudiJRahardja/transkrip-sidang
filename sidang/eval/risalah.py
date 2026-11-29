@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 HEADER = re.compile(
-    r"^\s*(\d{1,4})\.\s+([A-Z][A-Z .,'/()&-]{1,80}?)\s*:\s*([A-Z][A-Za-z .,'’`()-]{0,80}?)?\s*"
+    r"^\s*(?:(\d{1,4})\.\s+)?([A-Z][A-Z .,'/()&-]{1,80}?)\s*(?::\s*([A-Z][A-Za-z .,'’`()-]{0,80}?))?\s*"
     r"\[(\d{1,2}:\d{2}(?::\d{2})?)\]\s*$")
 NOISE = [
     re.compile(r"^\s*\d{1,3}\s*$"),
@@ -70,7 +70,7 @@ def parse_risalah(text: str) -> list[RefTurn]:
         if m:
             close()
             idx, role_raw, name, stamp = m.groups()
-            cur = RefTurn(int(idx), _seconds(stamp), None, role_raw.strip(), _map_role(role_raw),
+            cur = RefTurn(int(idx) if idx else len(turns) + 1, _seconds(stamp), None, role_raw.strip(), _map_role(role_raw),
                           (name or "").strip().title(), "")
             buf = []
             continue

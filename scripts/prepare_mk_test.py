@@ -19,13 +19,15 @@ from sidang.lm.corpus import pdf_text  # noqa: E402
 SR = 16000
 STAGE = re.compile(r"\b(SIDANG (DIBUKA|DITUTUP|DISKORS|DILANJUTKAN)[^a-z]*?(WIB|\d{2}[.:]\d{2})|KETUK PALU \d+ ?X)", re.I)
 TRAILER = re.compile(r"\bJakarta, \d{1,2} \w+ \d{4}.*$", re.S)
-NOTE = re.compile(r"\([^()]{0,120}\)")
+NOTE = re.compile(r"\((?![A-Za-z0-9]{1,3}\))[^()]{0,120}\)")
+KEEP = re.compile(r"\(([A-Za-z0-9]{1,3})\)")
 
 
 def clean_turn(text: str) -> str:
     text = STAGE.sub(" ", text)
     text = TRAILER.sub(" ", text)
     text = NOTE.sub(" ", text)
+    text = KEEP.sub(r" \1 ", text)
     return normalize_training_text(text) or ""
 
 

@@ -145,3 +145,22 @@ def test_turn_windows_from_risalah():
     turns = parse_risalah(text)
     windows = turn_windows(turns, audio_duration=60.0, margin_s=2.0)
     assert [(s, e) for s, e, _ in windows] == [(8.0, 42.0), (38.0, 60.0)]
+
+
+def test_mk_locate_finds_garbled_phrase_in_transcript():
+    from sidang.data.mk_align import locate
+
+    ref = ("baik sidang dibuka dan terbuka untuk umum silakan pemohon memperkenalkan diri terima kasih yang mulia "
+           "kami kuasa hukum pemohon hadir pada hari ini").split()
+    hyp = "silakan pemohun memperkenalkan diri terimakasih yang mulia".split()
+    m = locate(hyp, ref)
+    assert " ".join(ref[m.start:m.end]) == "silakan pemohon memperkenalkan diri terima kasih yang mulia"
+
+
+def test_mk_segment_hyp_cuts_at_pauses():
+    from sidang.data.mk_align import segment_hyp
+
+    words = [TimedWord(f"w{i}", i * 0.5, i * 0.5 + 0.4, 1.0) for i in range(10)]
+    words += [TimedWord(f"v{i}", 10 + i * 0.5, 10 + i * 0.5 + 0.4, 1.0) for i in range(10)]
+    segs = segment_hyp(words, min_s=4.0, max_s=20.0, pause_s=0.3)
+    assert [len(s) for s in segs] == [10, 10]
