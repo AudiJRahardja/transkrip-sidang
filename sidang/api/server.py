@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import mimetypes
 import tempfile
 import threading
+import wave
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -23,6 +25,11 @@ from ..summary import ENGINES as SUMMARY_ENGINES
 from ..summary import summarize, summary_to_markdown
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+
+# Tipe MIME -> ekstensi untuk rekaman yang diunggah. Selain ini disimpan sebagai .audio.
+AUDIO_EXT = {"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/wav": ".wav", "audio/x-wav": ".wav",
+             "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac", "audio/ogg": ".ogg",
+             "audio/webm": ".webm", "audio/flac": ".flac", "video/mp4": ".mp4", "video/webm": ".webm"}
 
 
 class LockedEngine:
@@ -61,6 +68,10 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
     app.state.demo = demo
     app.state.demo_audio = None
     app.state.live: dict[int, LivePipeline] = {}
+    db_file = str(getattr(app.state.repo, "path", ":memory:"))
+    audio_dir = (Path(tempfile.mkdtemp(prefix="sidang-audio-")) if db_file == ":memory:"
+                 else Path(db_file).parent / "audio")
+    app.state.audio_dir = audio_dir
 
     if demo:
         from ..demo import build_demo
@@ -88,6 +99,15 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
         if info is None:
             raise HTTPException(404, "Sesi tidak ditemukan")
         return info
+
+    def audio_file(sid: int) -> Path | None:
+        if not audio_dir.exists():
+            return None
+        return next(iter(sorted(audio_dir.glob(f"{sid}.*"))), None)
+
+    def clear_audio(sid: int) -> None:
+        for f in audio_dir.glob(f"{sid}.*") if audio_dir.exists() else []:
+            f.unlink(missing_ok=True)
 
     def new_pipeline(sid: int) -> LivePipeline:
         roles = {s["label"]: s["role"] for s in repo_().list_speakers(sid) if s["role"]}
@@ -117,13 +137,24 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
     @app.get("/api/sessions/{sid}")
     def get_session(sid: int):
         info = need_session(sid)
-        return {**info.__dict__, "speakers": repo_().list_speakers(sid), "summary": repo_().latest_summary(sid)}
+        return {**info.__dict__, "speakers": repo_().list_speakers(sid), "summary": repo_().latest_summary(sid),
+                "has_audio": audio_file(sid) is not None}
 
     @app.delete("/api/sessions/{sid}")
     def delete_session(sid: int):
         need_session(sid)
         repo_().delete_session(sid)
+        clear_audio(sid)
         return {"ok": True}
+
+    @app.get("/api/sessions/{sid}/audio")
+    def session_audio(sid: int):
+        need_session(sid)
+        f = audio_file(sid)
+        if f is None:
+            raise HTTPException(404, "Audio sesi tidak tersimpan")
+        media = mimetypes.guess_type(f.name)[0] if f.suffix != ".audio" else None
+        return FileResponse(f, media_type=media or "application/octet-stream")
 
     @app.get("/api/sessions/{sid}/utterances")
     def utterances(sid: int):
@@ -182,7 +213,12 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
         if not data:
             raise HTTPException(400, "File kosong")
 
+        ext = AUDIO_EXT.get(request.headers.get("content-type", "").split(";")[0].strip().lower(), ".audio")
+
         def work() -> int:
+            audio_dir.mkdir(parents=True, exist_ok=True)
+            clear_audio(sid)
+            (audio_dir / f"{sid}{ext}").write_bytes(data)  # asli, supaya bisa diputar ulang di browser
             with tempfile.NamedTemporaryFile(suffix=".audio") as tmp:
                 tmp.write(data)
                 tmp.flush()
@@ -214,6 +250,12 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
             return
         pipe = await run_in_threadpool(new_pipeline, sid)
         app.state.live[sid] = pipe
+        audio_dir.mkdir(parents=True, exist_ok=True)
+        clear_audio(sid)
+        wav = wave.open(str(audio_dir / f"{sid}.wav"), "wb")
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(settings.audio.sample_rate)
         await ws.send_json({"type": "ready"})
         try:
             while True:
@@ -221,6 +263,7 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
                 if msg["type"] == "websocket.disconnect":
                     break
                 if msg.get("bytes"):
+                    wav.writeframes(msg["bytes"])
                     chunk = pcm16_to_float32(msg["bytes"])
                     events = await run_in_threadpool(pipe.feed, chunk)
                 elif msg.get("text"):
@@ -239,6 +282,7 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
         except WebSocketDisconnect:
             pass
         finally:
+            wav.close()
             leftover = await run_in_threadpool(pipe.close)
             store_speaker_events(sid, leftover)
             app.state.live.pop(sid, None)

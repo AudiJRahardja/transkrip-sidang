@@ -35,6 +35,19 @@
           <h2>Transkrip</h2>
           <span class="muted small">Klik teks untuk memperbaiki. Perubahan tersimpan otomatis.</span>
         </div>
+        <div id="player" class="player" hidden>
+          <audio id="audio" controls preload="metadata"></audio>
+          <label class="small">Kecepatan
+            <select id="speed">
+              <option value="0.5">0,5x</option><option value="0.75">0,75x</option>
+              <option value="1" selected>1x</option><option value="1.25">1,25x</option>
+              <option value="1.5">1,5x</option><option value="1.75">1,75x</option>
+              <option value="2">2x</option>
+            </select>
+          </label>
+          <button id="btn-mute" type="button" title="Nyalakan atau matikan suara">🔊 Suara</button>
+          <span class="muted small">Klik waktu di baris transkrip untuk loncat ke sana.</span>
+        </div>
         <ol id="transcript"></ol>
         <div id="partial" class="partial"></div>
       </div>
