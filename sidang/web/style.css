@@ -85,3 +85,9 @@ a.file-btn { text-decoration: none; }
 .sessions { list-style: none; padding: 0; margin: 0; }
 .sessions li { padding: 6px 0; border-bottom: 1px solid #f0eee9; cursor: pointer; }
 .sessions li:hover { color: var(--accent); }
+
+.player { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.player audio { flex: 1 1 260px; min-width: 200px; height: 36px; }
+#transcript .time { cursor: pointer; }
+#transcript .time:hover { text-decoration: underline; }
+#transcript li.playing { background: rgba(122, 31, 31, 0.08); }

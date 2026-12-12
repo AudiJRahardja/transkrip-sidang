@@ -4,6 +4,7 @@ const COLORS = ["#7a1f1f", "#1f4e7a", "#2e6b3f", "#7a5a1f", "#5a1f7a", "#1f7a74"
 const state = {
   sid: null, ws: null, roles: [], speakers: {}, utterances: [],
   audioCtx: null, stream: null, node: null, demoTimer: null, demo: false,
+  audioSid: null, audioUrl: null, muted: localStorage.getItem("sidang.muted") === "1",
 };
 
 async function api(path, opts = {}) {
@@ -29,6 +30,62 @@ function fmtTime(sec) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
   const mm = String(m).padStart(2, "0"), ss = String(r).padStart(2, "0");
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+// ---- Pemutar audio ----
+function seekTo(sec) {
+  const a = $("#audio");
+  if (!a.src) return;
+  a.currentTime = Math.max(0, sec);
+  a.play().catch(() => {});
+}
+
+function applyMute() {
+  $("#audio").muted = state.muted;
+  $("#btn-mute").textContent = state.muted ? "🔇 Senyap" : "🔊 Suara";
+  localStorage.setItem("sidang.muted", state.muted ? "1" : "0");
+}
+
+function setAudioSource(sid, url) {
+  const a = $("#audio");
+  if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+  state.audioUrl = url.startsWith("blob:") ? url : null;
+  state.audioSid = sid;
+  a.src = url;
+  a.playbackRate = parseFloat($("#speed").value);
+  $("#player").hidden = false;
+}
+
+function clearAudio() {
+  const a = $("#audio");
+  a.pause();
+  a.removeAttribute("src");
+  a.load();
+  if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+  Object.assign(state, { audioUrl: null, audioSid: null });
+  $("#player").hidden = true;
+}
+
+function pcmToWavBlob(pcm, rate = 16000) {
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const tag = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  tag(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); tag(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  tag(36, "data"); v.setUint32(40, pcm.length * 2, true);
+  new Int16Array(buf, 44).set(pcm);
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+function highlightPlaying() {
+  const t = $("#audio").currentTime;
+  let cur = null;
+  for (const u of state.utterances) if (u.start <= t + 0.05) cur = u; else break;
+  const prev = document.querySelector("#transcript li.playing");
+  const next = cur ? document.getElementById(`u-${cur.id}`) : null;
+  if (prev === next) return;
+  prev?.classList.remove("playing");
+  next?.classList.add("playing");
 }
 
 function setStatus(text, live = false) {
@@ -63,7 +120,8 @@ function renderUtterance(u) {
     text.classList.add("edited");
   });
   text.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); text.blur(); } });
-  return el("li", { id: `u-${u.id}` }, el("span", { class: "time" }, fmtTime(u.start)), chip, text);
+  const time = el("span", { class: "time", title: "Putar dari sini", onclick: () => seekTo(u.start) }, fmtTime(u.start));
+  return el("li", { id: `u-${u.id}` }, time, chip, text);
 }
 
 function renderTranscript() {
@@ -177,6 +235,7 @@ async function newSession() {
                  title: $("#case").value || "Sidang tanpa nomor" };
   const s = await api("/api/sessions", { method: "POST", body: JSON.stringify(body) });
   state.sid = s.id; state.utterances = []; state.speakers = {};
+  clearAudio();
   renderTranscript(); renderSpeakers();
   $("#summary").textContent = "Ringkasan akan muncul di sini.";
   $("#session-title").textContent = `Sesi #${s.id} · ${s.case_number || "tanpa nomor"} · mulai ${s.started_at}`;
@@ -192,6 +251,10 @@ async function openSession(id) {
   state.utterances = await api(`/api/sessions/${id}/utterances`);
   $("#session-title").textContent = `Sesi #${id} · ${s.case_number || "tanpa nomor"} · ${s.status}`;
   renderTranscript(); renderSpeakers(); renderExports();
+  if (state.audioSid !== id) {
+    clearAudio();
+    if (s.has_audio) setAudioSource(id, `/api/sessions/${id}/audio`);
+  }
   $("#btn-sum").disabled = false;
   if (s.summary) renderSummary(s.summary.content);
   else $("#summary").textContent = "Belum ada ringkasan.";
@@ -232,6 +295,7 @@ function connect(sid) {
       stopCapture();
       if (!opened) { setStatus("Koneksi live gagal"); reject(new Error("koneksi live gagal")); return; }
       setStatus("Selesai"); loadSpeakers(); loadSessions();
+      if (state.audioSid !== sid) setAudioSource(sid, `/api/sessions/${sid}/audio`);
     };
     state.ws = ws;
   });
@@ -296,6 +360,9 @@ async function startDemo() {
     setStatus("Gagal: " + e.message);
     return;
   }
+  setAudioSource(sid, URL.createObjectURL(pcmToWavBlob(pcm)));
+  $("#speed").value = "1"; $("#audio").playbackRate = 1; $("#speed").disabled = true;
+  $("#audio").play().catch(() => {});
   setLive(true, "Demo berjalan");
   const step = 4000;
   let i = 0;
@@ -309,6 +376,8 @@ async function startDemo() {
 async function uploadFile(file) {
   const sid = await newSession();
   setStatus("Memproses rekaman…", true);
+  setAudioSource(sid, URL.createObjectURL(file));
+  $("#audio").play().catch(() => {});
   try {
     const r = await fetch(`/api/sessions/${sid}/upload`, { method: "POST", body: file });
     if (!r.ok) throw new Error(await r.text());
@@ -326,6 +395,7 @@ function setLive(on, label = "Merekam") {
 }
 
 function stopCapture() {
+  $("#speed").disabled = false;
   if (state.demoTimer) clearInterval(state.demoTimer);
   if (state.node) state.node.disconnect();
   if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
@@ -349,6 +419,12 @@ function stop() {
   $("#btn-demo").onclick = startDemo;
   $("#btn-stop").onclick = stop;
   $("#btn-sum").onclick = makeSummary;
+  $("#speed").onchange = (e) => { $("#audio").playbackRate = parseFloat(e.target.value); };
+  $("#btn-mute").onclick = () => { state.muted = !state.muted; applyMute(); };
+  $("#audio").addEventListener("timeupdate", highlightPlaying);
+  $("#audio").addEventListener("seeked", highlightPlaying);
+  $("#audio").addEventListener("loadedmetadata", () => { $("#audio").playbackRate = parseFloat($("#speed").value); });
+  applyMute();
   $("#file").onchange = (e) => e.target.files[0] && uploadFile(e.target.files[0]);
   loadSessions();
 })();
