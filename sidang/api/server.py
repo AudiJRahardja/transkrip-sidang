@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import shutil
 import tempfile
 import threading
 import wave
@@ -188,7 +189,11 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
         need_session(sid)
         if engine not in SUMMARY_ENGINES:
             raise HTTPException(422, "engine harus structured atau extractive")
-        s = summarize(repo_().list_utterances(sid), settings, engine=engine)
+        utts = repo_().list_utterances(sid)
+        confirmed = {s["label"]: s["role"] for s in repo_().list_speakers(sid) if s["role"]}
+        for u in utts:
+            u.role = confirmed.get(u.speaker)  # saran yang belum dikonfirmasi tidak dipakai
+        s = summarize(utts, settings, engine=engine)
         content = s.to_dict()
         content["markdown"] = summary_to_markdown(s)
         repo_().save_summary(sid, s.engine, content)
@@ -218,11 +223,17 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
         def work() -> int:
             audio_dir.mkdir(parents=True, exist_ok=True)
             clear_audio(sid)
-            (audio_dir / f"{sid}{ext}").write_bytes(data)  # asli, supaya bisa diputar ulang di browser
-            with tempfile.NamedTemporaryFile(suffix=".audio") as tmp:
-                tmp.write(data)
-                tmp.flush()
-                audio = load_audio(tmp.name, settings.audio.sample_rate)
+            saved = audio_dir / f"{sid}{ext}"
+            saved.write_bytes(data)  # asli, supaya bisa diputar ulang di browser
+            # Baca file yang baru disimpan: di Windows NamedTemporaryFile yang masih terbuka tidak bisa dibuka lagi.
+            try:
+                audio = load_audio(saved, settings.audio.sample_rate)
+            except Exception as exc:
+                hint = "Format rekaman tidak bisa dibaca. Gunakan mp3, wav, flac, atau ogg."
+                if shutil.which("ffmpeg") is None:
+                    hint += (" Untuk m4a atau mp4, pasang ffmpeg (winget install Gyan.FFmpeg), "
+                             "buka terminal baru, lalu jalankan ulang server.")
+                raise HTTPException(415, hint) from exc
             pipe = new_pipeline(sid)
             events = []
             for chunk in iter_chunks(audio, settings.audio.sample_rate, settings.audio.chunk_ms):
@@ -289,6 +300,14 @@ def create_app(settings=None, engine=None, embedder=None, repo: Repository | Non
             repo_().end_session(sid)
 
     if WEB_DIR.exists():
+        @app.middleware("http")
+        async def revalidate_web_files(request: Request, call_next):
+            # Tanpa ini browser bisa memakai app.js lama dari cache setelah kode diubah.
+            response = await call_next(request)
+            if request.url.path == "/" or request.url.path.startswith("/static/"):
+                response.headers["Cache-Control"] = "no-cache"
+            return response
+
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
         @app.get("/")

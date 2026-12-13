@@ -29,7 +29,7 @@ buffer_trim_s = 15.0
 embedder = "spectral"
 threshold = 0.6
 max_speakers = 12
-min_utterance_s = 0.6
+min_utterance_s = 1.5
 
 [text]
 normalize_numbers = true
