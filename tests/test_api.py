@@ -70,3 +70,36 @@ def test_demo_audio_and_page(client):
     assert len(client.get("/api/demo/audio").content) > 16000
     assert "Transkrip Sidang" in client.get("/").text
     assert client.get("/api/info").json()["demo"] is True
+
+
+def test_live_audio_saved_and_playable(client):
+    sid = client.post("/api/sessions", json={}).json()["id"]
+    assert client.get(f"/api/sessions/{sid}").json()["has_audio"] is False
+    assert client.get(f"/api/sessions/{sid}/audio").status_code == 404
+    events, _ = stream_demo(client, sid)
+    assert client.get(f"/api/sessions/{sid}").json()["has_audio"] is True
+    res = client.get(f"/api/sessions/{sid}/audio")
+    assert res.status_code == 200 and res.headers["content-type"].startswith("audio/")
+    assert res.content[:4] == b"RIFF"
+    part = client.get(f"/api/sessions/{sid}/audio", headers={"Range": "bytes=0-99"})
+    assert part.status_code == 206 and len(part.content) == 100
+    # waktu mulai tiap ucapan tersedia untuk loncat saat diklik
+    utts = client.get(f"/api/sessions/{sid}/utterances").json()
+    assert all("start" in u for u in utts) and utts[0]["start"] <= utts[1]["start"]
+    client.delete(f"/api/sessions/{sid}")
+    assert not list(client.app.state.audio_dir.glob(f"{sid}.*"))
+
+
+def test_upload_keeps_original_audio(client):
+    sid = client.post("/api/sessions", json={}).json()["id"]
+    audio, _, _ = build_demo()
+    import io, wave
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+        w.writeframes(float32_to_pcm16(audio))
+    r = client.post(f"/api/sessions/{sid}/upload", content=buf.getvalue(), headers={"Content-Type": "audio/wav"})
+    assert r.status_code == 200
+    res = client.get(f"/api/sessions/{sid}/audio")
+    assert res.status_code == 200 and res.content == buf.getvalue()
+    assert res.headers["content-type"].startswith("audio/")

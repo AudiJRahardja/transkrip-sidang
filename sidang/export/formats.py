@@ -17,7 +17,8 @@ def _clock(sec: float) -> str:
 
 def _who(u: Utterance, speakers: dict[str, dict]) -> str:
     sp = speakers.get(u.speaker or "", {})
-    role = sp.get("role") or sp.get("suggested_role") or u.role
+    # Saran peran otomatis tidak ditulis sebagai fakta: hanya peran yang sudah dikonfirmasi pengguna.
+    role = sp.get("role") if u.speaker in speakers else u.role
     name = sp.get("display_name")
     base = role or (f"Pembicara {u.speaker[1:]}" if u.speaker else "Pembicara")
     return f"{base} ({name})" if name else base
@@ -27,10 +28,16 @@ def _speaker_map(speakers: list[dict] | None) -> dict[str, dict]:
     return {s["label"]: s for s in speakers or []}
 
 
+def _unconfirmed(utts: list[Utterance], speakers: dict[str, dict]) -> list[str]:
+    used = {u.speaker for u in utts}
+    return [f"Pembicara {label[1:]}: saran peran {s['suggested_role']}, belum dikonfirmasi"
+            for label, s in speakers.items() if label in used and s.get("suggested_role") and not s.get("role")]
+
+
 def to_txt(info: SessionInfo, utts: list[Utterance], speakers: list[dict] | None = None) -> str:
     sp = _speaker_map(speakers)
     head = [f"TRANSKRIP SIDANG: {info.case_number or 'tanpa nomor'}", info.court, info.agenda,
-            f"Mulai: {info.started_at or '-'}", DRAFT_NOTE, ""]
+            f"Mulai: {info.started_at or '-'}", DRAFT_NOTE, *_unconfirmed(utts, sp), ""]
     body = [f"[{_clock(u.start)}] {_who(u, sp)}: {u.text}" for u in utts]
     return "\n".join([h for h in head if h is not None] + body) + "\n"
 
@@ -111,6 +118,8 @@ def to_docx(info: SessionInfo, utts: list[Utterance], speakers: list[dict] | Non
         roles.setdefault(_who(u, sp), [])
     for who in roles:
         doc.add_paragraph(who, style="List Bullet")
+    for line in _unconfirmed(utts, sp):
+        doc.add_paragraph(line).runs[0].italic = True
 
     doc.add_heading("Jalannya persidangan", level=2)
     for u in utts:
@@ -131,8 +140,8 @@ def to_docx(info: SessionInfo, utts: list[Utterance], speakers: list[dict] | Non
             if points:
                 doc.add_paragraph(label + ":").runs[0].bold = True
                 for pt in points:
-                    doc.add_paragraph(f"{pt['text']} [baris {', '.join(map(str, pt['sources']))}]",
-                                      style="List Bullet")
+                    at = f" [{_clock(pt['time'])}]" if pt.get("time") is not None else ""
+                    doc.add_paragraph(f"{pt['text']}{at}", style="List Bullet")
         if summary.get("next_hearing"):
             doc.add_paragraph("Sidang berikutnya: " + summary["next_hearing"]["text"])
 
