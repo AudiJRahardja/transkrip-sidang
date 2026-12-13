@@ -4,6 +4,7 @@ const COLORS = ["#7a1f1f", "#1f4e7a", "#2e6b3f", "#7a5a1f", "#5a1f7a", "#1f7a74"
 const state = {
   sid: null, ws: null, roles: [], speakers: {}, utterances: [],
   audioCtx: null, stream: null, node: null, demoTimer: null, demo: false,
+  follow: false, busy: false, busySid: null, lastY: 0,
   audioSid: null, audioUrl: null, muted: localStorage.getItem("sidang.muted") === "1",
 };
 
@@ -105,10 +106,36 @@ function speakerInfo(label) {
   };
 }
 
-function renderUtterance(u) {
+// Label pembicara di tiap baris sekaligus pilihan untuk memindahkan baris ke pembicara lain.
+function makeChip(u) {
   const info = speakerInfo(u.speaker);
-  const chip = el("span", { class: "chip", style: `background:${info.color}` }, info.name);
-  if (!info.confirmed && state.speakers[u.speaker]?.suggested_role) chip.append(el("span", { class: "sug" }, " ?"));
+  const labels = [...new Set([...Object.keys(state.speakers), u.speaker].filter(Boolean))];
+  const number = (label) => parseInt(label.slice(1), 10) || 0;
+  labels.sort((a, b) => number(a) - number(b));
+  const next = `S${Math.max(0, ...labels.map(number)) + 1}`;
+  const option = (label) => {
+    const x = speakerInfo(label);
+    const unsure = !x.confirmed && state.speakers[label]?.suggested_role ? " ?" : "";
+    return el("option", { value: label }, `${x.name}${unsure} (S${number(label)})`);
+  };
+  const chip = el("select", { class: "chip", style: `background:${info.color}`, title: "Ganti pembicara baris ini" },
+    ...labels.map(option), el("option", { value: next }, "+ Pembicara baru"));
+  chip.value = u.speaker || next;
+  chip.addEventListener("change", async () => {
+    await api(`/api/utterances/${u.id}`, { method: "PATCH", body: JSON.stringify({ speaker: chip.value }) });
+    u.speaker = chip.value;
+    await loadSpeakers();
+  });
+  return chip;
+}
+
+// Ganti label pembicara saja, supaya baris yang sedang diedit dan posisi layar tidak terganggu.
+function refreshChips() {
+  for (const u of state.utterances) document.querySelector(`#u-${u.id} .chip`)?.replaceWith(makeChip(u));
+}
+
+function renderUtterance(u) {
+  const chip = makeChip(u);
   const text = el("div", { class: "text" + (u.edited ? " edited" : ""), contenteditable: "true", spellcheck: "false" });
   text.textContent = u.text;
   if (u.confidence !== undefined && u.confidence < 0.6) text.classList.add("lowconf");
@@ -121,7 +148,15 @@ function renderUtterance(u) {
   });
   text.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); text.blur(); } });
   const time = el("span", { class: "time", title: "Putar dari sini", onclick: () => seekTo(u.start) }, fmtTime(u.start));
-  return el("li", { id: `u-${u.id}` }, time, chip, text);
+  const row = el("li", { id: `u-${u.id}`, title: "Klik untuk memutar dari sini" }, time, chip, text);
+  // Klik di mana saja pada baris memutar dari awal kalimat. Klik lagi di teks yang sedang diedit hanya memindah kursor.
+  let wasEditing = false;
+  row.addEventListener("mousedown", () => { wasEditing = document.activeElement === text; });
+  row.addEventListener("click", (e) => {
+    if (e.target === time || e.target.closest("select") || (wasEditing && text.contains(e.target))) return;
+    seekTo(u.start);
+  });
+  return row;
 }
 
 function renderTranscript() {
@@ -129,11 +164,34 @@ function renderTranscript() {
   list.replaceChildren(...state.utterances.map(renderUtterance));
 }
 
+// Halaman hanya ikut turun kalau pengguna memang sedang mengikuti baris terbaru dan tidak sedang mengedit.
 function addUtterance(u) {
+  onScroll(); // catat dulu kalau pengguna baru saja scroll
   state.utterances.push(u);
   const list = $("#transcript");
   list.append(renderUtterance(u));
-  list.lastChild.scrollIntoView({ block: "nearest" });
+  if (state.follow && !list.contains(document.activeElement)) list.lastChild.scrollIntoView({ block: "nearest" });
+  state.lastY = window.scrollY;
+  updateLatestButton();
+}
+
+function updateLatestButton() {
+  const last = $("#transcript").lastElementChild;
+  $("#btn-latest").hidden = !(state.busy && last && last.getBoundingClientRect().bottom > window.innerHeight + 4);
+}
+
+function onScroll() {
+  const y = window.scrollY;
+  if (y < state.lastY) state.follow = false;
+  else if (y > state.lastY && window.innerHeight + y >= document.documentElement.scrollHeight - 40) state.follow = true;
+  state.lastY = y;
+  updateLatestButton();
+}
+
+function goLatest() {
+  state.follow = true;
+  $("#transcript").lastElementChild?.scrollIntoView({ block: "nearest" });
+  updateLatestButton();
 }
 
 function showPartial(ev) {
@@ -150,7 +208,7 @@ async function loadSpeakers() {
   const list = await api(`/api/sessions/${state.sid}/speakers`);
   state.speakers = Object.fromEntries(list.map((s) => [s.label, s]));
   renderSpeakers();
-  renderTranscript();
+  refreshChips();
 }
 
 function renderSpeakers() {
@@ -179,15 +237,23 @@ function renderSpeakers() {
   }));
 }
 
+// Tampilkan waktu ucapan, bukan nomor internal database.
+function sourceLabel(id) {
+  const u = state.utterances.find((x) => x.id === id);
+  return u ? fmtTime(u.start) : id;
+}
+
 function sourceLinks(ids) {
   return (ids || []).map((id) => el("a", { href: `#u-${id}`, onclick: (e) => {
     e.preventDefault();
     const row = document.getElementById(`u-${id}`);
     if (!row) return;
     row.scrollIntoView({ behavior: "smooth", block: "center" });
+    const u = state.utterances.find((x) => x.id === id);
+    if (u) seekTo(u.start);
     row.classList.add("flash");
     setTimeout(() => row.classList.remove("flash"), 1500);
-  } }, `[${id}]`));
+  } }, `[${sourceLabel(id)}]`));
 }
 
 function pointList(points) {
@@ -244,12 +310,16 @@ async function newSession() {
   return s.id;
 }
 
+function sessionTitle(s) {
+  return `Sesi #${s.id} · ${s.case_number || "tanpa nomor"} · ${s.status === "ended" ? "selesai" : "belum selesai"}`;
+}
+
 async function openSession(id) {
   const s = await api(`/api/sessions/${id}`);
   state.sid = id;
   state.speakers = Object.fromEntries(s.speakers.map((x) => [x.label, x]));
   state.utterances = await api(`/api/sessions/${id}/utterances`);
-  $("#session-title").textContent = `Sesi #${id} · ${s.case_number || "tanpa nomor"} · ${s.status}`;
+  $("#session-title").textContent = sessionTitle(s);
   renderTranscript(); renderSpeakers(); renderExports();
   if (state.audioSid !== id) {
     clearAudio();
@@ -260,10 +330,32 @@ async function openSession(id) {
   else $("#summary").textContent = "Belum ada ringkasan.";
 }
 
+async function deleteSession(s) {
+  if (s.id === state.busySid) { setStatus("Sesi ini masih diproses, belum bisa dihapus"); return; }
+  if (!confirm(`Hapus sesi #${s.id}? Transkrip dan rekamannya hilang permanen.`)) return;
+  try {
+    await api(`/api/sessions/${s.id}`, { method: "DELETE" });
+  } catch (e) {
+    setStatus("Gagal menghapus: " + e.message);
+    return;
+  }
+  if (state.sid === s.id) {
+    Object.assign(state, { sid: null, utterances: [], speakers: {} });
+    clearAudio(); renderTranscript(); renderSpeakers(); renderExports();
+    $("#session-title").textContent = "";
+    $("#summary").textContent = "Ringkasan akan muncul di sini.";
+    $("#btn-sum").disabled = true;
+  }
+  loadSessions();
+}
+
 async function loadSessions() {
   const list = await api("/api/sessions");
   $("#sessions").replaceChildren(...list.slice(0, 15).map((s) =>
-    el("li", { onclick: () => openSession(s.id) }, `#${s.id} ${s.case_number || s.title || "tanpa nomor"} · ${s.started_at?.slice(0, 16).replace("T", " ")}`)));
+    el("li", { onclick: () => openSession(s.id) },
+      el("span", {}, `#${s.id} ${s.case_number || s.title || "tanpa nomor"} · ${s.started_at?.slice(0, 16).replace("T", " ")}`),
+      el("button", { class: "del", type: "button", title: "Hapus sesi",
+        onclick: (e) => { e.stopPropagation(); deleteSession(s); } }, "Hapus"))));
 }
 
 function renderExports() {
@@ -295,6 +387,7 @@ function connect(sid) {
       stopCapture();
       if (!opened) { setStatus("Koneksi live gagal"); reject(new Error("koneksi live gagal")); return; }
       setStatus("Selesai"); loadSpeakers(); loadSessions();
+      api(`/api/sessions/${sid}`).then((s) => { if (state.sid === sid) $("#session-title").textContent = sessionTitle(s); });
       if (state.audioSid !== sid) setAudioSource(sid, `/api/sessions/${sid}/audio`);
     };
     state.ws = ws;
@@ -350,9 +443,9 @@ async function startMic() {
 }
 
 async function startDemo() {
-  let ws, pcm;
+  let sid, ws, pcm;
   try {
-    const sid = await newSession();
+    sid = await newSession();
     const res = await fetch("/api/demo/audio");
     pcm = new Int16Array(await res.arrayBuffer());
     ws = await connect(sid);
@@ -373,25 +466,68 @@ async function startDemo() {
   }, 125);
 }
 
+function setBusy(busy) {
+  state.busy = busy;
+  $("#btn-mic").disabled = busy; $("#btn-demo").disabled = busy; $("#file").disabled = busy;
+  $("#file").parentElement.classList.toggle("disabled", busy);
+  updateLatestButton();
+}
+
 async function uploadFile(file) {
   const sid = await newSession();
+  state.follow = false;
+  state.busySid = sid;
+  setBusy(true);
   setStatus("Memproses rekaman…", true);
   setAudioSource(sid, URL.createObjectURL(file));
   $("#audio").play().catch(() => {});
+  // Server menyimpan tiap kalimat begitu selesai, jadi ambil berkala supaya muncul bertahap.
+  const fetchNew = async () => {
+    const list = await api(`/api/sessions/${sid}/utterances`);
+    if (state.sid !== sid) return;
+    const have = new Set(state.utterances.map((u) => u.id));
+    for (const u of list) if (!have.has(u.id)) addUtterance(u);
+  };
+  let done = false;
+  const poll = setInterval(async () => {
+    try {
+      await fetchNew();
+      if (!done && state.sid === sid) setStatus(`Memproses rekaman… ${state.utterances.length} baris`, true);
+    } catch { /* dicoba lagi pada putaran berikutnya */ }
+  }, 1500);
   try {
     const r = await fetch(`/api/sessions/${sid}/upload`, { method: "POST", body: file });
-    if (!r.ok) throw new Error(await r.text());
-    await openSession(sid);
+    done = true;
+    clearInterval(poll);
+    if (!r.ok) {
+      const body = await r.text();
+      let detail = body;
+      try { detail = JSON.parse(body).detail || body; } catch { /* bukan JSON */ }
+      throw new Error(detail);
+    }
+    // Tidak menggambar ulang daftar, supaya posisi layar dan teks yang sedang diedit tetap.
+    await fetchNew();
+    if (state.sid === sid) {
+      await loadSpeakers();
+      $("#session-title").textContent = sessionTitle(await api(`/api/sessions/${sid}`));
+    }
     setStatus("Rekaman selesai diproses");
   } catch (e) {
+    done = true;
+    clearInterval(poll);
     setStatus("Gagal: " + e.message);
   }
+  state.busySid = null;
+  setBusy(false);
   loadSessions();
 }
 
 function setLive(on, label = "Merekam") {
   setStatus(on ? label : "Siap", on);
   $("#btn-mic").disabled = on; $("#btn-demo").disabled = on; $("#btn-stop").disabled = !on;
+  $("#file").disabled = on; $("#file").parentElement.classList.toggle("disabled", on);
+  state.busy = on; state.follow = on;
+  updateLatestButton();
 }
 
 function stopCapture() {
@@ -402,6 +538,9 @@ function stopCapture() {
   if (state.audioCtx) state.audioCtx.close();
   Object.assign(state, { node: null, stream: null, audioCtx: null, demoTimer: null });
   $("#btn-mic").disabled = false; $("#btn-demo").disabled = false; $("#btn-stop").disabled = true;
+  $("#file").disabled = false; $("#file").parentElement.classList.remove("disabled");
+  state.busy = false;
+  updateLatestButton();
 }
 
 function stop() {
@@ -425,6 +564,9 @@ function stop() {
   $("#audio").addEventListener("seeked", highlightPlaying);
   $("#audio").addEventListener("loadedmetadata", () => { $("#audio").playbackRate = parseFloat($("#speed").value); });
   applyMute();
-  $("#file").onchange = (e) => e.target.files[0] && uploadFile(e.target.files[0]);
+  // Nilai dikosongkan supaya file yang sama bisa diunggah lagi.
+  $("#file").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) uploadFile(f); };
+  $("#btn-latest").onclick = goLatest;
+  window.addEventListener("scroll", onScroll, { passive: true });
   loadSessions();
 })();

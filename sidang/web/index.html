@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Transkrip Sidang</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%237a1f1f'/></svg>">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
   <header>
@@ -46,9 +46,10 @@
             </select>
           </label>
           <button id="btn-mute" type="button" title="Nyalakan atau matikan suara">🔊 Suara</button>
-          <span class="muted small">Klik waktu di baris transkrip untuk loncat ke sana.</span>
+          <span class="muted small">Klik baris transkrip untuk loncat ke sana.</span>
         </div>
         <ol id="transcript"></ol>
+        <button id="btn-latest" class="latest" type="button" hidden>↓ Ke baris terbaru</button>
         <div id="partial" class="partial"></div>
       </div>
     </section>
@@ -85,6 +86,6 @@
     </aside>
   </main>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

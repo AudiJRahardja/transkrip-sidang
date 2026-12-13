@@ -42,7 +42,7 @@ def _point(sent) -> Point:
     return Point(sent.text, [sent.utt_id], sent.start, sent.speaker)
 
 
-def structured_summary(utterances: list[Utterance], per_role: int = 3) -> Summary:
+def structured_summary(utterances: list[Utterance], per_role: int = 3, usable=None) -> Summary:
     s = Summary(engine="structured")
     sentences = split_sentences(utterances)
 
@@ -73,7 +73,11 @@ def structured_summary(utterances: list[Utterance], per_role: int = 3) -> Summar
 
     by_role: dict[str, list] = defaultdict(list)
     procedural = re.compile(r"^(baik|silakan|terima kasih)\b|terbuka untuk umum|dinyatakan ditutup", re.IGNORECASE)
+    skipped = 0
     for sent in sentences:
+        if usable and not usable(sent):
+            skipped += 1
+            continue
         if not procedural.search(sent.text) and len(sent.text.split()) >= 5:
             by_role[speaker_name(sent)].append(sent)
     s.key_points = {role: [_point(x) for x in top_sentences(sents, per_role)] for role, sents in by_role.items()}
@@ -85,6 +89,8 @@ def structured_summary(utterances: list[Utterance], per_role: int = 3) -> Summar
                 refs[kind].setdefault(item, []).append(u.id)
     s.legal_refs = {k: [{"text": t, "sources": ids} for t, ids in v.items()] for k, v in refs.items()}
 
+    if skipped:
+        s.warnings.append(f"{skipped} kalimat pendek atau tampak salah dengar tidak dipakai dalam ringkasan.")
     if not s.agenda:
         s.warnings.append("Agenda sidang tidak terdeteksi otomatis.")
     if any(u.role is None for u in utterances):
